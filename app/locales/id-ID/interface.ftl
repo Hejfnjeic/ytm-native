@@ -73,5 +73,7 @@ ui-recently-liked = Baru disukai
 ui-recently-played = Baru diputar
 ui-recently-added = Baru ditambahkan
 ui-custom-order = Urutan kustom
+ui-your-order = Urutan Anda
+ui-reset-order = Atur ulang urutan
 ui-oldest-first = Terlama dulu
 ui-recent = Baru-baru ini

@@ -73,5 +73,7 @@ ui-recently-liked = En son beğenilenler
 ui-recently-played = Son oynatılanlar
 ui-recently-added = Son eklenen
 ui-custom-order = Özel sipariş
+ui-your-order = Senin sıran
+ui-reset-order = Sırayı sıfırla
 ui-oldest-first = Önce en eski
 ui-recent = En Son

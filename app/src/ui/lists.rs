@@ -136,9 +136,64 @@ pub struct Lists {
     /// Likes and playlist additions and removals made here lately. YouTube Music goes on listing the
     /// old state for a while after it takes an edit, so lists that arrive are corrected with these.
     pub edits: RecentEdits,
+    /// Song orders dragged into lists YouTube Music can't reorder (see `ordered_here`).
+    pub orders: crate::playlist_order::Orders,
+}
+
+/// Lists whose order is kept on this computer when songs are dragged: Liked Music, the
+/// library's songs and other people's playlists. Your own playlists save it on YouTube Music.
+pub fn ordered_here(c: &Collection) -> bool {
+    !c.is_album && (!c.owned || matches!(c.id.as_str(), LIKED_MUSIC | LIBRARY_SONGS | "SE"))
+}
+
+/// `c` in the listener's own order, if one is saved for it.
+fn arrange(orders: &crate::playlist_order::Orders, c: &mut Collection) {
+    if !ordered_here(c) {
+        return;
+    }
+    let ids: Vec<&str> = c.tracks.iter().map(|t| t.id.as_str()).collect();
+    // Liked Music and the library list the newest first: new songs go on top.
+    let Some(order) = orders.arrange(&c.id, &ids, matches!(c.id.as_str(), LIKED_MUSIC | LIBRARY_SONGS)) else { return };
+    let mut tracks: Vec<Option<Track>> = std::mem::take(&mut c.tracks).into_iter().map(Some).collect();
+    c.tracks = order.iter().filter_map(|&i| tracks[i].take()).collect();
+    if c.set_ids.len() == tracks.len() {
+        let mut sets: Vec<Option<Option<String>>> = std::mem::take(&mut c.set_ids).into_iter().map(Some).collect();
+        c.set_ids = order.iter().filter_map(|&i| sets[i].take()).collect();
+    }
 }
 
 impl Lists {
+    pub fn with_orders(orders: crate::playlist_order::Orders) -> Self {
+        Self { orders, ..Self::default() }
+    }
+
+    /// A song dragged to the gap between rows `gap` in a list ordered here: the new order
+    /// is saved. False when the list or the song isn't there as dragged.
+    pub fn move_here(&mut self, id: &str, from: usize, gap: usize, song: &str) -> bool {
+        let Some(c) = self.opened.iter_mut().map(|o| &mut o.c).find(|c| c.id == id && ordered_here(c)) else { return false };
+        let n = c.tracks.len();
+        if from >= n || gap > n || c.tracks[from].id != song {
+            return false;
+        }
+        let to = if gap > from { gap - 1 } else { gap };
+        let t = c.tracks.remove(from);
+        c.tracks.insert(to, t);
+        if c.set_ids.len() == n {
+            let s = c.set_ids.remove(from);
+            c.set_ids.insert(to, s);
+        }
+        let songs = c.tracks.iter().map(|t| t.id.clone()).collect();
+        self.orders.set(id, songs);
+        true
+    }
+
+    /// Back to YouTube Music's order: the list loads again.
+    pub fn forget_order(&mut self, id: &str) -> Option<Start> {
+        self.orders.forget(id);
+        let album = self.get(id).is_some_and(|o| o.c.is_album);
+        self.load(id, album, true)
+    }
+
     pub fn get(&self, id: &str) -> Option<&Opened> {
         self.opened.iter().find(|o| o.c.id == id)
     }
@@ -246,6 +301,7 @@ impl Lists {
         self.edits.correct_collection(&mut c);
         if !more {
             self.edits.complete_load(&mut c);
+            arrange(&self.orders, &mut c);
         }
         let id = c.id.clone();
         log::debug!("list {id}: load {load} in, {sent} songs sent, {} after local edits, more={more}", c.tracks.len());
@@ -285,6 +341,7 @@ impl Lists {
                 if !more {
                     // They go to a queue filling from this load too.
                     tracks.extend(edits.complete_load(&mut o.c));
+                    arrange(&self.orders, &mut o.c);
                 }
                 log::debug!("list {id}: load {load} page, {sent} sent, {} added, {} total, more={more}", tracks.len(), o.c.tracks.len());
                 true

@@ -122,6 +122,9 @@ const DECO_ENTRY: f64 = 0.35;
 /// Romanization's and translation's size (rem) and alpha (`--blyrics-translated-color`).
 const TRANS_REM: f32 = 2.0;
 const DECO_ALPHA: f32 = 0.6;
+/// Furigana: their size against the line's, and how bright they are against its words.
+const RUBY_EM: f32 = 0.5;
+const RUBY_ALPHA: f32 = 0.7;
 
 /// Resolved look for one frame: the theme's values, at this window's size.
 #[derive(Clone)]
@@ -496,6 +499,8 @@ struct Word {
     rtl: bool,
     /// `letter-spacing`, points.
     spacing: f32,
+    /// Where its text starts in its line's (or background vocals') text, in characters.
+    at: usize,
 }
 
 /// A word group (`.blyrics-word-group`): what wobbles, driven by its first word.
@@ -536,6 +541,9 @@ struct Block {
     words: Vec<Word>,
     groups: Vec<Group>,
     decos: Vec<Deco>,
+    /// Furigana over the words' kanji, each a group of its own in `ruby_groups`.
+    rubies: Vec<Word>,
+    ruby_groups: Vec<Group>,
     /// Songwriter credits text.
     credits: Option<(String, FontId)>,
 }
@@ -564,6 +572,8 @@ struct Tok {
     dur: f64,
     bg: bool,
     space: bool,
+    /// Where it starts in the text of the tokens it's laid out with, in characters.
+    at: usize,
 }
 
 fn split_part(p: &Part) -> Vec<Tok> {
@@ -581,7 +591,7 @@ fn split_part(p: &Part) -> Vec<Tok> {
         .into_iter()
         .map(|(text, space)| {
             if space {
-                return Tok { text, start: 0.0, dur: 0.0, bg: p.bg, space: true };
+                return Tok { text, start: 0.0, dur: 0.0, bg: p.bg, space: true, at: 0 };
             }
             let n = text.chars().count();
             let (start_ms, end_ms) = if total == 0 {
@@ -593,7 +603,7 @@ fn split_part(p: &Part) -> Vec<Tok> {
                 )
             };
             cursor += n;
-            Tok { text, start: start_ms / 1000.0, dur: (end_ms - start_ms) / 1000.0, bg: p.bg, space: false }
+            Tok { text, start: start_ms / 1000.0, dur: (end_ms - start_ms) / 1000.0, bg: p.bg, space: false, at: 0 }
         })
         .collect()
 }
@@ -664,7 +674,7 @@ fn flow(fonts: &mut FontsView<'_>, toks: Vec<Tok>, font: &FontId, max_w: f32, li
         t.text
             .chars()
             .enumerate()
-            .map(|(i, c)| Tok { text: c.to_string(), start: t.start + t.dur * i as f64 / n as f64, dur: t.dur / n as f64, bg: t.bg, space: false })
+            .map(|(i, c)| Tok { text: c.to_string(), start: t.start + t.dur * i as f64 / n as f64, dur: t.dur / n as f64, bg: t.bg, space: false, at: t.at + i })
             .collect()
     });
     for t in toks {
@@ -728,6 +738,7 @@ fn flow(fonts: &mut FontsView<'_>, toks: Vec<Tok>, font: &FontId, max_w: f32, li
                         letters,
                         rtl: crate::bidi::has_rtl(&t.text),
                         spacing,
+                        at: t.at,
                     });
                     x += size.x;
                     rows[row].1 = x;
@@ -845,7 +856,7 @@ fn align_rows(mut g: Arc<Galley>, align: Align) -> Arc<Galley> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, width: f32, trans: Option<&str>, agent: Option<&str>) -> Block {
+fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, width: f32, trans: Option<&str>, agent: Option<&str>, ruby: bool) -> Block {
     let em = cfg.size;
     let rtl = crate::bidi::rtl_base(&l.text);
     let own = if cfg.centered { Align::Center } else { Align::Left };
@@ -880,6 +891,8 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
         words: vec![],
         groups: vec![],
         decos: vec![],
+        rubies: vec![],
+        ruby_groups: vec![],
         credits: None,
     };
     if l.instrumental {
@@ -890,23 +903,36 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
     let toks: Vec<Tok> = parts.iter().flat_map(split_part).collect();
     let (main, bg): (Vec<Tok>, Vec<Tok>) = toks.into_iter().partition(|t| !t.bg);
     let joined = |toks: &[Tok]| toks.iter().map(|t| t.text.as_str()).collect::<String>();
-    let font = cfg.main_font(&joined(&main));
-    let f = if cfg.balance { balanced(fonts, main, &font, content_w, line_h, align, rtl, cfg) } else { flow(fonts, main, &font, content_w, line_h, align, rtl, cfg.spacing, cfg.word_gap) };
+    let (main, bg) = (numbered(main), numbered(bg));
+    let main_text = joined(&main);
+    let font = cfg.main_font(&main_text);
+    let main_ruby = if ruby { crate::furigana::annotate(&main_text) } else { Vec::new() };
+    // Rows with furigana are taller by their height, all of it above the words.
+    let ruby_font = |font: &FontId, rubies: &[crate::furigana::Ruby]| theme::lyric_font_for(&cfg.font, cfg.weight, font.size * RUBY_EM, &rubies.iter().map(|r| r.reading.as_str()).collect::<String>());
+    let ruby_h = |fonts: &mut FontsView<'_>, rf: &FontId| text_size(fonts, "あ", rf).y * 0.8;
+    let (rf, rh) = if main_ruby.is_empty() { (font.clone(), 0.0) } else { let rf = ruby_font(&font, &main_ruby); let rh = ruby_h(fonts, &rf); (rf, rh) };
+    let row_h = line_h + rh;
+    let f = if cfg.balance { balanced(fonts, main, &font, content_w, row_h, align, rtl, cfg) } else { flow(fonts, main, &font, content_w, row_h, align, rtl, cfg.spacing, cfg.word_gap) };
     for w in f.words {
-        block.words.push(Word { pos: w.pos + vec2(0.0, y), ..w });
+        block.words.push(Word { pos: w.pos + vec2(0.0, y + rh * 0.5), ..w });
     }
     block.groups = f.groups;
+    place_rubies(fonts, &block.words, &main_ruby, &rf, &mut block.rubies, &mut block.ruby_groups);
     y += f.height;
     if bg.iter().any(|t| !t.space) {
         y += em * cfg.bg_gap;
         let base = block.words.len();
         let g0 = block.groups.len();
-        let font = cfg.bg_font(&joined(&bg));
-        let f = flow(fonts, bg, &font, content_w, line_h, align, rtl, cfg.spacing * cfg.bg_em, cfg.word_gap * cfg.bg_em);
+        let bg_text = joined(&bg);
+        let font = cfg.bg_font(&bg_text);
+        let bg_ruby = if ruby { crate::furigana::annotate(&bg_text) } else { Vec::new() };
+        let (rf, rh) = if bg_ruby.is_empty() { (font.clone(), 0.0) } else { let rf = ruby_font(&font, &bg_ruby); let rh = ruby_h(fonts, &rf); (rf, rh) };
+        let f = flow(fonts, bg, &font, content_w, line_h + rh, align, rtl, cfg.spacing * cfg.bg_em, cfg.word_gap * cfg.bg_em);
         for w in f.words {
-            block.words.push(Word { pos: w.pos + vec2(0.0, y), group: w.group + g0, ..w });
+            block.words.push(Word { pos: w.pos + vec2(0.0, y + rh * 0.5), group: w.group + g0, ..w });
         }
         block.groups.extend(f.groups.into_iter().map(|g| Group { first: g.first + base, words: g.words.start + base..g.words.end + base, ..g }));
+        place_rubies(fonts, &block.words[base..], &bg_ruby, &rf, &mut block.rubies, &mut block.ruby_groups);
         y += f.height;
     }
     let gap = em / 6.0; // margin-top: 8px at 48 px
@@ -950,8 +976,100 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
         for d in &mut block.decos {
             d.rect = d.rect.translate(dx);
         }
+        for r in &mut block.rubies {
+            r.pos += dx;
+        }
     }
     block
+}
+
+/// Tokens numbered by where each starts in their joined text.
+fn numbered(mut toks: Vec<Tok>) -> Vec<Tok> {
+    let mut at = 0;
+    for t in &mut toks {
+        t.at = at;
+        at += t.text.chars().count();
+    }
+    toks
+}
+
+/// Furigana as words of their own over the kanji they read (`rubies` count characters in
+/// the text `words` were laid out from): centred over them, lit as they're sung.
+fn place_rubies(fonts: &mut FontsView<'_>, words: &[Word], rubies: &[crate::furigana::Ruby], font: &FontId, out: &mut Vec<Word>, groups: &mut Vec<Group>) {
+    let first = out.len();
+    for r in rubies {
+        // The pieces of the words its kanji are in: (word, from, to) in the word's characters.
+        let pieces: Vec<(&Word, usize, usize)> = words
+            .iter()
+            .filter_map(|w| {
+                let n = w.text.chars().count();
+                let (a, b) = (r.chars.start.max(w.at), r.chars.end.min(w.at + n));
+                (a < b).then(|| (w, a - w.at, b - w.at))
+            })
+            .collect();
+        // Rows the kanji wrapped across each take their share of the reading.
+        let mut rows: Vec<Vec<(&Word, usize, usize)>> = Vec::new();
+        for p in pieces {
+            match rows.last_mut() {
+                Some(row) if (row[0].0.pos.y - p.0.pos.y).abs() < 1.0 => row.push(p),
+                _ => rows.push(vec![p]),
+            }
+        }
+        let reading: Vec<char> = r.reading.chars().collect();
+        let total: usize = rows.iter().flatten().map(|(_, a, b)| b - a).sum();
+        let mut taken = 0;
+        let mut kanji_seen = 0;
+        for (ri, row) in rows.iter().enumerate() {
+            kanji_seen += row.iter().map(|(_, a, b)| b - a).sum::<usize>();
+            let upto = if ri + 1 == rows.len() { reading.len() } else { (reading.len() * kanji_seen / total.max(1)).max(taken + 1).min(reading.len()) };
+            let text: String = reading[taken..upto].iter().collect();
+            taken = upto;
+            if text.is_empty() {
+                continue;
+            }
+            let x_of = |w: &Word, k: usize, fonts: &mut FontsView<'_>| {
+                let prefix: String = w.text.chars().take(k).collect();
+                w.pos.x + if k == 0 { 0.0 } else { text_size(fonts, &prefix, &w.font).x + w.spacing * k as f32 }
+            };
+            let (w0, a0, _) = row[0];
+            let (w1, _, b1) = row[row.len() - 1];
+            let (left, right) = (x_of(w0, a0, fonts), x_of(w1, b1, fonts));
+            let size = text_size(fonts, &text, font);
+            // Timed as the kanji under it are sung, within their words' times.
+            let n0 = w0.text.chars().count().max(1) as f64;
+            let n1 = w1.text.chars().count().max(1) as f64;
+            let start = w0.start + w0.dur * a0 as f64 / n0;
+            let end = w1.start + w1.dur * b1 as f64 / n1;
+            // Its bottom a little into the top of the line's box, just over the glyphs.
+            let base_top = w0.pos.y + (w0.h - w0.font.size) * 0.5 + w0.font.size * 0.08;
+            groups.push(Group { first: out.len(), words: out.len()..out.len() + 1, wobbles: false });
+            out.push(Word {
+                text,
+                font: font.clone(),
+                start,
+                dur: (end - start).max(0.0),
+                line_synced: w0.line_synced,
+                bg: w0.bg,
+                long: false,
+                pos: pos2((left + right - size.x) * 0.5, base_top - size.y + size.y * 0.12),
+                w: size.x,
+                h: size.y,
+                group: groups.len() - 1,
+                letters: false,
+                rtl: false,
+                spacing: 0.0,
+                at: 0,
+            });
+        }
+    }
+    // Readings wider than their kanji don't run into each other: each pushed right of the last.
+    let gap = font.size * 0.15;
+    for i in first + 1..out.len() {
+        let (prev, cur) = (&out[i - 1], &out[i]);
+        if (prev.pos.y - cur.pos.y).abs() < 1.0 && cur.pos.x < prev.pos.x + prev.w + gap {
+            out[i].pos.x = prev.pos.x + prev.w + gap;
+        }
+    }
 }
 
 // ------------------------------------------------------------------ state
@@ -1089,6 +1207,8 @@ pub struct Frame<'a> {
     pub glass_chip: Option<[f32; 3]>,
     /// "Quick line changes": lines scroll the extension's own way, not the theme's.
     pub quick_scroll: bool,
+    /// Furigana over kanji when the lyrics are Japanese.
+    pub furigana: bool,
 }
 
 /// Settings › Lyrics over the theme's own look.
@@ -1581,7 +1701,7 @@ impl View {
                     let key = (hash((image_key, ppp.to_bits())) ^ 0x6c69_6e65, i * 8 + ci);
                     // The line's words are only gathered when its image has to be made.
                     let made = self.glow.cached_line(&ctx, key, r, scale).or_else(|| {
-                        let words: Vec<(&Word, f32)> = b.words.iter().map(|w| (w, 1.0)).collect();
+                        let words: Vec<(&Word, f32)> = b.words.iter().map(|w| (w, 1.0)).chain(b.rubies.iter().map(|w| (w, RUBY_ALPHA))).collect();
                         self.glow.blurred_line(&ctx, key, r, &words, &[], scale, atlas, ppp)
                     });
                     if let Some((tex, rr, uv)) = made {
@@ -1651,7 +1771,7 @@ impl View {
                             .iter()
                             .map(|d| (ctx.fonts_mut(|fv| deco_galley(fv, d.text.clone(), d.font.clone(), d.wrap, b.align)), d.rect.min, DECO_ALPHA))
                             .collect();
-                        let words: Vec<(&Word, f32)> = b.words.iter().map(|w| (w, if w.bg { dim * cfg.bg_alpha } else { dim })).collect();
+                        let words: Vec<(&Word, f32)> = b.words.iter().map(|w| (w, if w.bg { dim * cfg.bg_alpha } else { dim })).chain(b.rubies.iter().map(|w| (w, dim * RUBY_ALPHA * if w.bg { cfg.bg_alpha } else { 1.0 }))).collect();
                         self.glow.blurred_line(&ctx, (line_key, i), r, &words, &texts, scale, atlas, ppp)
                     });
                     if let Some((tex, rr, uv)) = made {
@@ -1670,6 +1790,9 @@ impl View {
                     }
                     let tints = (b.colors.0, dim_tint);
                     paint_words(&painter, &ctx, &cfg, &b.words, &b.groups, &xf, &lit, dim, opacity, tints, atlas, &mut glow_work, (f.key, i, 0));
+                    if !b.rubies.is_empty() {
+                        paint_words(&painter, &ctx, &cfg, &b.rubies, &b.ruby_groups, &xf, &lit, dim, opacity * RUBY_ALPHA, tints, atlas, &mut glow_work, (f.key, i, 1));
+                    }
                     for d in &b.decos {
                         let born = *self.deco_born.entry(d.id).or_insert(f.now);
                         let enter = ((f.now - born) / DECO_ENTRY).clamp(0.0, 1.0) as f32;
@@ -1713,6 +1836,7 @@ impl View {
     fn relayout(&mut self, ui: &mut egui::Ui, cfg: &Cfg, f: &Frame, key: u64, rect: Rect) {
         let width = rect.width() - cfg.pad.0 - cfg.pad.1;
         let lyrics = f.lyrics;
+        let ruby = f.furigana && crate::furigana::japanese(lyrics.lines.iter().map(|l| l.text.as_str()));
         let mut blocks: Vec<Block> = ui.ctx().fonts_mut(|fonts| {
             lyrics
                 .lines
@@ -1721,7 +1845,7 @@ impl View {
                 .map(|(i, l)| {
                     let agent = if l.instrumental { nearest_agent(lyrics, i) } else { l.agent.clone() };
                     let trans = f.trans.get(i).copied().flatten();
-                    build_block(fonts, cfg, l, i, width, trans, agent.as_deref())
+                    build_block(fonts, cfg, l, i, width, trans, agent.as_deref(), ruby)
                 })
                 .collect()
         });
@@ -1742,6 +1866,8 @@ impl View {
                 words: vec![],
                 groups: vec![],
                 decos: vec![],
+                rubies: vec![],
+                ruby_groups: vec![],
                 credits: Some((text, font)),
             });
         }
@@ -3410,7 +3536,7 @@ mod tests {
             let mut animating = false;
             let mut out = ctx.run_ui(input, |ui| {
                 let n = lyrics.lines.len();
-                let f = Frame { lyrics: &lyrics, key: 1, trans: vec![None; n], t, playing, now, rect: Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 500.0)), style, accent: Color32::RED, centered: false, own: Own::default(), fullscreen: false, glass_chip: None, quick_scroll: false };
+                let f = Frame { lyrics: &lyrics, key: 1, trans: vec![None; n], t, playing, now, rect: Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 500.0)), style, accent: Color32::RED, centered: false, own: Own::default(), fullscreen: false, glass_chip: None, quick_scroll: false, furigana: false };
                 animating = view.show(ui, f).animating;
             });
             out.textures_delta.clear();
@@ -3456,7 +3582,7 @@ mod tests {
             let mut seek = None;
             let mut out = ctx.run_ui(input, |ui| {
                 let n = lyrics.lines.len();
-                let f = Frame { lyrics: &lyrics, key: 1, trans: vec![None; n], t: 0.5, playing: false, now, rect: Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 500.0)), style, accent: Color32::RED, centered: false, own: Own::default(), fullscreen: false, glass_chip: None, quick_scroll: false };
+                let f = Frame { lyrics: &lyrics, key: 1, trans: vec![None; n], t: 0.5, playing: false, now, rect: Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 500.0)), style, accent: Color32::RED, centered: false, own: Own::default(), fullscreen: false, glass_chip: None, quick_scroll: false, furigana: false };
                 seek = view.show(ui, f).seek;
             });
             out.textures_delta.clear();

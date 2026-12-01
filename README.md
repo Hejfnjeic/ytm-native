@@ -30,8 +30,11 @@ A native desktop YouTube Music player for your own account, written in Rust with
   playback, an equalizer, volume normalization and playback speed.
 - **Your account**: Home feed, Explore, search, Library (playlists, albums, songs, artists,
   history, uploads), album, playlist and artist pages, likes, endless radio.
+- **Your own song order**: drag songs into any order in any playlist, Liked Music included.
+  Your own playlists save it on YouTube Music; the rest keep it on this computer.
 - **Synced lyrics**: word-by-word karaoke from Better Lyrics, Musixmatch, LRCLIB, YouTube Music
-  and more, with translations; click a line to jump there.
+  and more, with translations; click a line to jump there. Japanese lyrics get furigana
+  (hiragana readings over kanji).
 - **Lyrics window**: the mini player (Ctrl+M) is a small window of its own with the song's
   lyrics, kept above other windows.
 - **Music videos** (optional): the music video in Now playing, in time with the song, up to 720p.
@@ -104,6 +107,8 @@ tends to be logged out within hours, because the browser keeps rotating it.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp)'s [EJS](https://github.com/yt-dlp/ejs) solver
   (Unlicense/MIT/ISC) for YouTube's stream challenges.
 - [rusty_h264](https://github.com/remade-with-rust/rusty_h264) (BSD-2) decodes music videos.
+- [Lindera](https://github.com/lindera/lindera) (MIT) with the IPADIC dictionary reads the
+  furigana.
 - Lyrics: Better Lyrics, Musixmatch, LRCLIB, YouTube Music and the other Better Lyrics sources.
 - Ideas from Metrolist, yt-dlp and [spicy-lyrics](https://github.com/Spikerko/spicy-lyrics).
 

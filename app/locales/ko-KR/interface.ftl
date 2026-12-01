@@ -73,5 +73,7 @@ ui-recently-liked = 최근 좋아요를 누른 사람
 ui-recently-played = 최근 플레이한 곡
 ui-recently-added = 최근 추가된 내용
 ui-custom-order = 맞춤주문
+ui-your-order = 내 순서
+ui-reset-order = 순서 초기화
 ui-oldest-first = 오래된 것부터
 ui-recent = 최근

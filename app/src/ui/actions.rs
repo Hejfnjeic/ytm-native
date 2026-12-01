@@ -268,6 +268,13 @@ impl App {
                 }
                 if let Some(list) = self.page_list().map(str::to_owned) {
                     self.settle_removal(&list);
+                    // Liked Music, the library and others' playlists keep the order here.
+                    if self.lists.get(&list).is_some_and(|o| lists::ordered_here(&o.c)) {
+                        if self.lists.move_here(&list, from, gap, &id) {
+                            self.selection.clear();
+                        }
+                        return;
+                    }
                 }
                 let Some(c) = self.current_collection().filter(|c| c.owned && !c.is_album && c.tracks.get(from).is_some_and(|t| t.id == id)) else { return };
                 let playlist_id = c.id.clone();
@@ -279,6 +286,11 @@ impl App {
                         self.backend.request(Req::MoveInPlaylist { playlist_id, move_id, set_id, before });
                     }
                     None => self.toast(crate::tr!("status-playlist-reload")),
+                }
+            }
+            Action::ForgetOrder(id) => {
+                if let Some(s) = self.lists.forget_order(&id) {
+                    self.start_load(s);
                 }
             }
             Action::NewPlaylist(tracks) => {

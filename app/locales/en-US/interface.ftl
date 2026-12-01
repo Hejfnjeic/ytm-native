@@ -73,5 +73,7 @@ ui-recently-liked = Recently liked
 ui-recently-played = Recently played
 ui-recently-added = Recently added
 ui-custom-order = Custom order
+ui-your-order = Your order
+ui-reset-order = Reset order
 ui-oldest-first = Oldest first
 ui-recent = Recent

@@ -1450,13 +1450,15 @@ fn synced(app: &mut App, ui: &mut Ui, rect: Rect, id: &str, lyrics: &Lyrics, now
         lyrics.provider.key().hash(&mut h);
         app.theme_id.hash(&mut h);
         trans.hash(&mut h);
+        app.furigana.hash(&mut h);
         h.finish()
     };
     let own = karaoke::Own { scale: app.lyric_prefs.text_scale * scale, weight: app.lyric_prefs.weight, deco_scale: app.lyric_prefs.deco_scale };
     let fullscreen = app.fullscreen;
     let glass_chip = app.look().app.glass.instrumental;
     let quick_scroll = app.quick_lyric_scroll;
-    let frame = karaoke::Frame { lyrics, key, trans, t, playing, now, rect, style, accent, centered, own, fullscreen, glass_chip, quick_scroll };
+    let furigana = app.furigana;
+    let frame = karaoke::Frame { lyrics, key, trans, t, playing, now, rect, style, accent, centered, own, fullscreen, glass_chip, quick_scroll, furigana };
     // The view lives in `app`; the frame borrows `app` for decorations, so swap it out.
     let mut view = std::mem::take(&mut app.lyric_view);
     let out = if karaoke::dev_off("view") { karaoke::Out { seek: None, animating: true, user_scrolling: false } } else { view.show(ui, frame) };

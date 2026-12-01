@@ -73,5 +73,7 @@ ui-recently-liked = Zuletzt gelikt
 ui-recently-played = Zuletzt gespielt
 ui-recently-added = Zuletzt hinzugefügt
 ui-custom-order = Eigene Reihenfolge
+ui-your-order = Deine Reihenfolge
+ui-reset-order = Reihenfolge zurücksetzen
 ui-oldest-first = Älteste zuerst
 ui-recent = Zuletzt verwendet

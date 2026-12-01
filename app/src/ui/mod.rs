@@ -250,6 +250,8 @@ pub enum Action {
     RemoveFromPlaylist(Vec<usize>),
     /// A song of your own playlist dragged to the gap between rows, if `id` is still at `from`.
     PlaylistMove { from: usize, gap: usize, id: String },
+    /// Put a list back in YouTube Music's order, from one dragged into here.
+    ForgetOrder(String),
     NewPlaylist(Vec<Track>),
     EditPlaylist,
     /// Save one of your playlist's sort orders to it: (playlist id, what to send).
@@ -635,6 +637,8 @@ pub struct App {
     show_trans: bool,
     /// Lines move on quickly, the extension's way, whatever the theme's timing.
     quick_lyric_scroll: bool,
+    /// Hiragana readings over kanji in Japanese lyrics.
+    furigana: bool,
     /// Synced lyrics animate at the screen's refresh rate rather than 60 fps.
     lyrics_full_rate: bool,
     /// The last frame's lyrics asked for the next at the screen's rate: `frame_pace` doesn't hold it.
@@ -775,6 +779,7 @@ impl App {
             backend.warm_signed_in();
         }
         let hotkeys = hotkeys::State::new(backend.data_dir());
+        let orders = crate::playlist_order::Orders::load(backend.data_dir());
         let mut app = Self {
             backend,
             audio,
@@ -814,7 +819,7 @@ impl App {
             search: None,
             search_scope: Default::default(),
             scoped: Vec::new(),
-            lists: Lists::default(),
+            lists: Lists::with_orders(orders),
             sorting: HashMap::new(),
             artist: None,
             subscriptions: actions::Subscriptions::default(),
@@ -988,6 +993,7 @@ impl App {
             extras_asked: None,
             show_trans: get("show_trans").is_none_or(|v| v == "1"),
             quick_lyric_scroll: get("quick_lyric_scroll").is_some_and(|v| v == "1"),
+            furigana: get("furigana").is_none_or(|v| v == "1"),
             lyrics_full_rate: get("lyrics_full_rate").is_some_and(|v| v == "1"),
             full_rate_frame: false,
             lyric_prefs: lyric_prefs::Prefs::load(&get),
@@ -1918,6 +1924,7 @@ impl eframe::App for App {
         storage.set_string("keep_pitch", b(self.keep_pitch));
         storage.set_string("show_trans", b(self.show_trans));
         storage.set_string("quick_lyric_scroll", b(self.quick_lyric_scroll));
+        storage.set_string("furigana", b(self.furigana));
         storage.set_string("lyrics_full_rate", b(self.lyrics_full_rate));
         // Background test runs mustn't change the listener's sources or per-song picks.
         if std::env::var_os("YTM_BACKGROUND").is_none() || std::env::var_os("YTM_SAVE_SESSION").is_some() {

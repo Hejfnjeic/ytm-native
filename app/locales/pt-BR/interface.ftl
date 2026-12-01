@@ -73,5 +73,7 @@ ui-recently-liked = Curtidas recentes
 ui-recently-played = Reproduzidas recentemente
 ui-recently-added = Adicionadas recentemente
 ui-custom-order = Ordem personalizada
+ui-your-order = Sua ordem
+ui-reset-order = Redefinir ordem
 ui-oldest-first = Mais antigos primeiro
 ui-recent = Recentes

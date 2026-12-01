@@ -53,6 +53,10 @@ unicode-segmentation = "1.13.3"
 global-hotkey = "0.9"
 # The interface in the listener's language, from locales/, built in (i18n.rs).
 fluent-templates = "0.15.1"
+# Furigana over kanji in Japanese lyrics (furigana.rs): pure Rust, IPADIC built in.
+lindera = { version = "7.2.0", default-features = false, features = ["embed-ipadic"] }
+# The saved song orders (playlist_order.rs), gzip-compressed: pure Rust.
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 # The system's languages, for the default one.
 sys-locale = "0.3.2"
 

@@ -73,5 +73,7 @@ ui-recently-liked = 最近喜歡
 ui-recently-played = 最近玩過
 ui-recently-added = 最近新增
 ui-custom-order = 客製訂單
+ui-your-order = 我的順序
+ui-reset-order = 重設順序
 ui-oldest-first = 最舊的在前
 ui-recent = 最近

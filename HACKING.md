@@ -155,6 +155,7 @@ scripts/headless.sh --stop      # end the virtual KWin
 | login, Better Lyrics token (encrypted) | `~/.local/share/ytm-native/{session,lyrics-jwt}.enc`, key in the Secret Service | `data\…`, key in a DPAPI file |
 | settings | `~/.local/share/ytm-native/app.ron` | `data\app.ron` |
 | queue, recent plays | `state.json`, `history.json` there | `data\…` |
+| song orders dragged into Liked Music and others' playlists (gzip) | `playlist-order.gz` there | `data\…` |
 | solver, lyrics check profile, updates | `ejs/`, `webview-lyrics/`, `updates/` there | `data\…` |
 
 ## Builds and releases

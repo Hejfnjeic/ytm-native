@@ -289,14 +289,21 @@ fn list(ui: &mut Ui, rows: &Rows, liked: &HashSet<String>, tracks: &[Track], sho
 /// The Sort button and the box that narrow a page's song list, against the right edge of
 /// its row of buttons.
 fn find_box_right(ui: &mut Ui, find: &mut ListFind, sel: &mut Selection, page: &Page, tracks: &[Track]) {
-    find_tools(ui, find, sel, page, tracks, &[], false, false, &mut Vec::new(), true);
+    find_tools(ui, find, sel, page, tracks, &[], false, false, None, &mut Vec::new(), true);
+}
+
+/// As `find_box_right`, for a list that can have an order of the listener's own: `custom`
+/// is its id when it has one.
+fn find_box_right_ordered(ui: &mut Ui, find: &mut ListFind, sel: &mut Selection, page: &Page, tracks: &[Track], custom: Option<&str>, acts: &mut Vec<Action>) {
+    find_tools(ui, find, sel, page, tracks, &[], false, false, custom, acts, true);
 }
 
 /// The Sort button, then the find box; `right`: against the right edge of the row. Your own
 /// playlist (`saved` has its orders) gets YouTube Music's Sort, the rest the app's own;
 /// `busy`: it can't be sorted for now; `sorting`: because a sort of it is under way.
+/// `custom`: the list's id when songs were dragged into an order kept here.
 #[allow(clippy::too_many_arguments)]
-fn find_tools(ui: &mut Ui, find: &mut ListFind, sel: &mut Selection, page: &Page, tracks: &[Track], saved: &[PlaylistSort], busy: bool, sorting: bool, acts: &mut Vec<Action>, right: bool) {
+fn find_tools(ui: &mut Ui, find: &mut ListFind, sel: &mut Selection, page: &Page, tracks: &[Track], saved: &[PlaylistSort], busy: bool, sorting: bool, custom: Option<&str>, acts: &mut Vec<Action>, right: bool) {
     let layout = if right { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
     // A row of its own height: on a line of its own (under the page's buttons) the rest of
     // the page's height would be taken, with the row centred in it.
@@ -306,7 +313,7 @@ fn find_tools(ui: &mut Ui, find: &mut ListFind, sel: &mut Selection, page: &Page
         }
         match page {
             Page::Playlist(id) if !saved.is_empty() => saved_sort_pill(ui, find, page, id, saved, busy, sorting, acts),
-            _ => sort_pill(ui, find, page),
+            _ => sort_pill(ui, find, page, custom, acts),
         }
         if !right {
             find_field(ui, find, sel, page, tracks);
@@ -327,7 +334,7 @@ const SORT_W: f32 = 175.0;
 
 /// The orders `page`'s list can be shown in, its own order first. None for an album, which
 /// keeps its track order.
-fn sort_options(page: &Page) -> Vec<(Sort, &'static str)> {
+fn sort_options(page: &Page, custom: bool) -> Vec<(Sort, &'static str)> {
     // Lists that come newest first can turn around. Loading YouTube Music's own sorts just to
     // look can't be used: past the first 100 songs its pages come back unsorted. (Your own
     // playlists use its menu instead, which saves the order: see `saved_sort_pill`.)
@@ -341,6 +348,8 @@ fn sort_options(page: &Page) -> Vec<(Sort, &'static str)> {
         Page::Library(LibTab::Playlists | LibTab::Albums | LibTab::Artists | LibTab::Podcasts) => return vec![(Sort::Default, crate::tr!("ui-recent")), (Sort::Title, "A–Z"), (Sort::TitleDesc, "Z–A")],
         _ => return Vec::new(),
     };
+    // Songs dragged into an order of the listener's own.
+    let own = if custom { crate::tr!("ui-your-order") } else { own };
     let mut options = vec![(Sort::Default, own)];
     if newest_first {
         options.push((Sort::Reversed, crate::tr!("ui-oldest-first")));
@@ -350,8 +359,10 @@ fn sort_options(page: &Page) -> Vec<(Sort, &'static str)> {
 }
 
 /// A list's Sort button, with its orders in a menu. Away while the list is still coming in.
-fn sort_pill(ui: &mut Ui, find: &mut ListFind, page: &Page) {
-    let options = sort_options(page);
+/// `custom`: the list's id when it has an order of the listener's own, which the menu can
+/// put back to YouTube Music's.
+fn sort_pill(ui: &mut Ui, find: &mut ListFind, page: &Page, custom: Option<&str>, acts: &mut Vec<Action>) {
+    let options = sort_options(page, custom.is_some());
     if options.is_empty() || find.holding(page) {
         return;
     }
@@ -362,10 +373,17 @@ fn sort_pill(ui: &mut Ui, find: &mut ListFind, page: &Page) {
     };
     let resp = pill(ui, &label, None, false);
     widgets::menu_popup(&resp).show(|ui| {
-        widgets::menu_body(ui, 190.0);
+        widgets::menu_body(ui, if custom.is_some() { 220.0 } else { 190.0 });
         for (s, name) in options {
             if widgets::menu_choice(ui, name, s == now) {
                 find.set_sort(page, s);
+            }
+        }
+        if let Some(id) = custom {
+            ui.separator();
+            if widgets::menu_action(ui, Some(icon::HISTORY), crate::tr!("ui-reset-order")) {
+                find.set_sort(page, Sort::Default);
+                acts.push(Action::ForgetOrder(id.to_owned()));
             }
         }
     });
@@ -975,6 +993,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     // drag is still being saved (the load after the sort would wait for it).
     let sorting = app.sorting.contains_key(id);
     let busy = sorting || app.lists.loading(id) || app.lists.moving(id);
+    let custom = app.lists.orders.has(id).then_some(id);
     let acts = &mut app.actions;
     let tracks = &c.tracks;
     let is_album = c.is_album;
@@ -1082,12 +1101,12 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                     });
                 });
                 if beside {
-                    find_tools(ui, find, selection, page, tracks, &c.sorts, busy, sorting, acts, true);
+                    find_tools(ui, find, selection, page, tracks, &c.sorts, busy, sorting, custom, acts, true);
                 }
             });
             if !beside {
                 ui.add_space(10.0);
-                find_tools(ui, find, selection, page, tracks, &c.sorts, busy, sorting, acts, false);
+                find_tools(ui, find, selection, page, tracks, &c.sorts, busy, sorting, custom, acts, false);
             }
         });
     });
@@ -1096,7 +1115,9 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     let own = app.logged_in && c.owned && !is_album;
     // Only with all of it here and no load that would bring the old order back.
     // And in the custom order, not one of YouTube Music's sorts.
-    let movable = own && o.complete && !app.lists.loading(id) && !matches!(id, "LM" | "SE") && c.sorts.iter().all(|s| !s.on || s.manual);
+    // Liked Music and others' playlists keep a dragged order on this computer.
+    let here = super::lists::ordered_here(c);
+    let movable = o.complete && !app.lists.loading(id) && (here || (own && !matches!(id, "LM" | "SE") && c.sorts.iter().all(|s| !s.on || s.manual)));
     list(ui, &rows, &app.liked, tracks, !is_album, number, ListCtx { sel: &mut app.selection, find: &app.find, drag: &mut app.row_drag, movable, page: &app.page, own }, acts);
     if more {
         widgets::skeleton_rows(ui, now, 3);
@@ -1330,11 +1351,13 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
                         app.actions.push(Action::Shuffle(liked.clone()));
                     }
                     select_pill(ui, &mut app.selection, &app.page);
-                    find_box_right(ui, &mut app.find, &mut app.selection, &app.page, liked);
+                    let custom = app.lists.orders.has(id).then_some(id);
+                    find_box_right_ordered(ui, &mut app.find, &mut app.selection, &app.page, liked, custom, &mut app.actions);
                 });
                 ui.add_space(10.0);
             }
-            list(ui, &rows, &app.liked, liked, true, plain, ListCtx { sel: &mut app.selection, find: &app.find, drag: &mut app.row_drag, movable: false, page: &app.page, own: false }, &mut app.actions);
+            let movable = o.complete && !app.lists.loading(id);
+            list(ui, &rows, &app.liked, liked, true, plain, ListCtx { sel: &mut app.selection, find: &app.find, drag: &mut app.row_drag, movable, page: &app.page, own: false }, &mut app.actions);
             if more {
                 widgets::skeleton_rows(ui, now, 3);
             }
@@ -1358,7 +1381,7 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
                     app.actions.push(Action::NewPlaylist(Vec::new()));
                 }
                 if !cards.is_empty() {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| sort_pill(ui, &mut app.find, page));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| sort_pill(ui, &mut app.find, page, None, &mut app.actions));
                 }
             });
             ui.add_space(14.0);
@@ -1997,6 +2020,10 @@ fn settings_lyrics(app: &mut App, ui: &mut Ui) {
         divider(ui);
         setting_row(ui, tr!("settings-translation-size"), Some(tr!("settings-translation-size-desc")), |ui| {
             percent_stepper(ui, &mut app.lyric_prefs.deco_scale, super::lyric_prefs::DECO_SCALE, tr!("settings-larger"), tr!("settings-smaller"));
+        });
+        divider(ui);
+        setting_row(ui, tr!("settings-furigana"), Some(tr!("settings-furigana-desc")), |ui| {
+            toggle(ui, &mut app.furigana, tr!("settings-furigana"));
         });
         divider(ui);
         setting_row(ui, tr!("settings-quick-line-changes"), Some(tr!("settings-quick-line-changes-desc")), |ui| {

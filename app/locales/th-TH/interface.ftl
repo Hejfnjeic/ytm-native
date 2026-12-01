@@ -73,5 +73,7 @@ ui-recently-liked = ชอบล่าสุด
 ui-recently-played = เพิ่งเล่น
 ui-recently-added = เพิ่มล่าสุด
 ui-custom-order = สั่งทำพิเศษ
+ui-your-order = ลำดับของคุณ
+ui-reset-order = รีเซ็ตลำดับ
 ui-oldest-first = เก่าแก่ที่สุดก่อน
 ui-recent = ล่าสุด

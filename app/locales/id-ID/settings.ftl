@@ -134,7 +134,6 @@ settings-text-size-desc = Bikin lirik lebih besar atau lebih kecil. Berlaku di a
 settings-larger = Lebih besar
 settings-smaller = Lebih kecil
 settings-furigana = Furigana
-settings-furigana-desc = Cara baca hiragana di atas kanji pada lirik bahasa Jepang.
 settings-quick-line-changes = Pindah baris cepat
 settings-quick-line-changes-desc = Baris berikutnya langsung pindah ke tempatnya dengan cepat, ala Better Lyrics. Kalau mati, tiap tema menggerakkan barisnya dengan kecepatannya sendiri.
 settings-lyrics-full-frame-rate = Lirik sesuai refresh rate layar

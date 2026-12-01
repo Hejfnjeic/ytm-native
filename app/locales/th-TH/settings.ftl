@@ -130,7 +130,6 @@ settings-text-size-desc = ทำให้เนื้อเพลงใหญ่
 settings-larger = ใหญ่ขึ้น
 settings-smaller = เล็กลง
 settings-furigana = ฟุริงานะ
-settings-furigana-desc = คำอ่านฮิรางานะเหนือคันจิในเนื้อเพลงภาษาญี่ปุ่น
 settings-quick-line-changes = เปลี่ยนบรรทัดเร็ว
 settings-quick-line-changes-desc = บรรทัดถัดไปเข้าที่อย่างรวดเร็ว วิธี Better Lyrics ปิด แต่ละธีมจะขยับบรรทัดตามจังหวะของตัวเอง
 settings-lyrics-full-frame-rate = เนื้อเพลงตามอัตรารีเฟรชของหน้าจอ

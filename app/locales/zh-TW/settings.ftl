@@ -130,7 +130,6 @@ settings-text-size-desc = 放大或縮小歌詞。在主題本身的大小之上
 settings-larger = 更大
 settings-smaller = 較小
 settings-furigana = 振假名
-settings-furigana-desc = 在日文歌詞的漢字上方顯示平假名讀音。
 settings-quick-line-changes = 快速切換歌詞行
 settings-quick-line-changes-desc = 下一行快速卡入到位，Better Lyrics 方式。關閉後，每個主題都按照自己的步調移動。
 settings-lyrics-full-frame-rate = 螢幕更新率下的歌詞

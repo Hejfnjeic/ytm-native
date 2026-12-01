@@ -1667,6 +1667,7 @@ fn lyric_options(app: &mut App, ui: &mut Ui) {
     let name = crate::i18n::lyrics_name(&app.lyric_prefs.target);
     let tip = crate::tr!("player-translation-language", language = name.as_ref());
     switch_row(ui, &tip, &mut app.show_trans);
+    switch_row(ui, crate::tr!("settings-furigana"), &mut app.furigana);
     // This song's timing for the shown source: ‹ +0.0s ›
     let off = app.lyric_prefs.song_offset(&id, shown);
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());

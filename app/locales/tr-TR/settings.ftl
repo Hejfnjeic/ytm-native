@@ -130,7 +130,6 @@ settings-text-size-desc = Şarkı sözlerini büyütün veya küçültün. Teman
 settings-larger = Daha büyük
 settings-smaller = Daha küçük
 settings-furigana = Furigana
-settings-furigana-desc = Japonca şarkı sözlerinde kanjilerin üstünde hiragana okunuşları.
 settings-quick-line-changes = Hızlı satır geçişleri
 settings-quick-line-changes-desc = Bir sonraki satır, Better Lyrics yoluyla hızlı bir şekilde yerine oturur. Kapalıyken her tema kendi çizgilerini kendi hızında hareket ettirir.
 settings-lyrics-full-frame-rate = Ekranın yenileme hızında şarkı sözleri

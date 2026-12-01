@@ -130,7 +130,6 @@ settings-text-size-desc = テーマで指定されたサイズを基準に、歌
 settings-larger = 大きく
 settings-smaller = 小さく
 settings-furigana = ふりがな
-settings-furigana-desc = 日本語の歌詞の漢字の上にひらがなで読みを表示します。
 settings-quick-line-changes = 行をすばやく切り替える
 settings-quick-line-changes-desc = Better Lyrics のように次の行にすばやく切り替えます。オフにするとテーマの速度が使われます。
 settings-lyrics-full-frame-rate = 画面のリフレッシュ レートで歌詞を表示

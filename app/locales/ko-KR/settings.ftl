@@ -130,7 +130,6 @@ settings-text-size-desc = 가사를 더 크게 또는 더 작게 만드세요. �
 settings-larger = 더 크게
 settings-smaller = 작게
 settings-furigana = 후리가나
-settings-furigana-desc = 일본어 가사의 한자 위에 히라가나 읽기를 표시합니다.
 settings-quick-line-changes = 가사 줄 빠르게 전환
 settings-quick-line-changes-desc = 다음 줄은 Better Lyrics 방식으로 빠르게 제자리에 고정됩니다. 꺼지면 각 테마가 고유한 속도로 라인을 이동합니다.
 settings-lyrics-full-frame-rate = 화면 새로 고침 빈도에 따른 가사

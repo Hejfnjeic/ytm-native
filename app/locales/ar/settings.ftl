@@ -134,7 +134,6 @@ settings-text-size-desc = يجعل الكلمات أكبر أو أصغر. يعم
 settings-larger = أكبر
 settings-smaller = أصغر
 settings-furigana = فوريغانا
-settings-furigana-desc = قراءات الهيراغانا فوق الكانجي في الكلمات اليابانية.
 settings-quick-line-changes = الانتقال السريع للأسطر
 settings-quick-line-changes-desc = ينتقل السطر التالي إلى موضعه بسرعة على طريقة Better Lyrics. وعند الإيقاف، تحرّك كل سمة أسطرها بوتيرتها الخاصة.
 settings-lyrics-full-frame-rate = الكلمات بمعدل تحديث الشاشة

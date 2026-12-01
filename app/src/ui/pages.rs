@@ -2022,10 +2022,6 @@ fn settings_lyrics(app: &mut App, ui: &mut Ui) {
             percent_stepper(ui, &mut app.lyric_prefs.deco_scale, super::lyric_prefs::DECO_SCALE, tr!("settings-larger"), tr!("settings-smaller"));
         });
         divider(ui);
-        setting_row(ui, tr!("settings-furigana"), Some(tr!("settings-furigana-desc")), |ui| {
-            toggle(ui, &mut app.furigana, tr!("settings-furigana"));
-        });
-        divider(ui);
         setting_row(ui, tr!("settings-quick-line-changes"), Some(tr!("settings-quick-line-changes-desc")), |ui| {
             toggle(ui, &mut app.quick_lyric_scroll, tr!("settings-quick-line-changes"));
         });

@@ -130,7 +130,6 @@ settings-text-size-desc = Làm cho lời bài hát lớn hơn hoặc nhỏ hơn.
 settings-larger = Lớn hơn
 settings-smaller = Nhỏ hơn
 settings-furigana = Furigana
-settings-furigana-desc = Cách đọc hiragana phía trên chữ kanji trong lời bài hát tiếng Nhật.
 settings-quick-line-changes = Chuyển dòng nhanh
 settings-quick-line-changes-desc = Dòng tiếp theo sẽ nhanh chóng vào đúng vị trí, theo cách Better Lyrics. Tắt, mỗi chủ đề di chuyển dòng theo tốc độ riêng.
 settings-lyrics-full-frame-rate = Lời bài hát ở tốc độ làm mới của màn hình

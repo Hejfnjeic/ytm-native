@@ -130,7 +130,6 @@ settings-text-size-desc = Ingrandisce o riduce il testo rispetto alla dimensione
 settings-larger = Più grande
 settings-smaller = Più piccolo
 settings-furigana = Furigana
-settings-furigana-desc = Letture in hiragana sopra i kanji nei testi giapponesi.
 settings-quick-line-changes = Cambio rapido di riga
 settings-quick-line-changes-desc = La riga successiva scatta al suo posto come in Better Lyrics. Se disattivato, ogni tema usa la propria velocità.
 settings-lyrics-full-frame-rate = Testi alla frequenza dello schermo

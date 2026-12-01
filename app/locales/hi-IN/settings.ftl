@@ -130,7 +130,6 @@ settings-text-size-desc = गीत को बड़ा या छोटा क�
 settings-larger = बड़ा
 settings-smaller = छोटा
 settings-furigana = फ़ुरिगाना
-settings-furigana-desc = जापानी बोलों में कांजी के ऊपर हिरागाना उच्चारण।
 settings-quick-line-changes = पंक्तियों के बीच तेज़ बदलाव
 settings-quick-line-changes-desc = अगली पंक्ति Better Lyrics तरीके से तेजी से अपनी जगह पर आ जाती है। बंद, प्रत्येक थीम अपनी पंक्तियों को अपनी गति से आगे बढ़ाती है।
 settings-lyrics-full-frame-rate = स्क्रीन की ताज़ा दर पर गीत

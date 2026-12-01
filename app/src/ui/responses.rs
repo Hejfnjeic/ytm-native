@@ -271,8 +271,9 @@ impl App {
                     _ => crate::tr!("status-upload-partial", count = done, details = failed.join(", ")),
                 });
             }
-            Resp::Lyrics { video_id, lyrics } => {
+            Resp::Lyrics { video_id, mut lyrics } => {
                 if self.playing_id() == Some(video_id.as_str()) {
+                    crate::lyrics::share_romanization(&mut lyrics);
                     let available = self.lyric_prefs.available(&lyrics);
                     let shown = self.lyric_prefs.choose(&video_id, &lyrics);
                     let missing: Vec<&str> = self.lyric_prefs.order.iter().filter(|(p, on)| *on && !available.contains(p)).map(|(p, _)| p.key()).collect();

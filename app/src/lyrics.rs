@@ -211,6 +211,23 @@ impl LyricsSet {
     }
 }
 
+/// Lines without a romanization take one from another source's line with the same words
+/// (spaces and punctuation aside): it tells furigana how the line is sung.
+pub fn share_romanization(set: &mut LyricsSet) {
+    let key = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let known: HashMap<String, String> = set.sources.iter().flat_map(|l| &l.lines).filter_map(|l| Some((key(&l.text), l.romanization.clone()?))).filter(|(k, _)| !k.is_empty()).collect();
+    if known.is_empty() {
+        return;
+    }
+    for line in set.sources.iter_mut().flat_map(|l| &mut l.lines) {
+        if line.romanization.is_none()
+            && let Some(r) = known.get(&key(&line.text))
+        {
+            line.romanization = Some(r.clone());
+        }
+    }
+}
+
 /// Lyrics worth showing: some line is sung (the extension's `hideInstrumentalOnly`).
 pub fn usable(l: &Lyrics) -> bool {
     l.lines.iter().any(|x| !x.instrumental && !x.text.trim().is_empty())
@@ -1583,5 +1600,19 @@ mod tests {
         assert_eq!(bl.sync, Sync::Word);
         assert!(bl.lines.iter().any(|l| l.timed_roman.len() > 3));
         assert_eq!(bl.songwriters, vec!["青木陽太"]);
+    }
+
+    #[test]
+    fn a_line_borrows_the_romanization_of_the_same_line_elsewhere() {
+        let line = |text: &str, roman: Option<&str>| Line { text: text.into(), romanization: roman.map(Into::into), ..Default::default() };
+        let mut set = LyricsSet {
+            sources: vec![
+                Lyrics { lines: vec![line("明日を乞う", None), line("他の行", None)], sync: Sync::Line, provider: Provider::ALL[0], language: None, songwriters: vec![] },
+                Lyrics { lines: vec![line("明日を 乞う", Some("asu o kou"))], sync: Sync::Line, provider: Provider::ALL[1], language: None, songwriters: vec![] },
+            ],
+        };
+        share_romanization(&mut set);
+        assert_eq!(set.sources[0].lines[0].romanization.as_deref(), Some("asu o kou"));
+        assert_eq!(set.sources[0].lines[1].romanization, None);
     }
 }

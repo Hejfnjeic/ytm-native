@@ -190,23 +190,6 @@ pub fn annotate(text: &str, roman: Option<&str>) -> Vec<Ruby> {
         (0..words.len()).any(|i| words[i].starts_with(&k) || words.get(i + 1).is_some_and(|n| format!("{}{n}", words[i]).starts_with(&k) && k.len() > words[i].len()))
     };
     let has_roman = (!words.is_empty()).then_some(());
-    for (word, readings) in SUNG {
-        // Longest first: あした before あす.
-        let mut by_length: Vec<&&str> = readings.iter().collect();
-        by_length.sort_by_key(|k| std::cmp::Reverse(k.chars().count()));
-        let reading = has_roman.and_then(|_| by_length.into_iter().find(|k| sung(k))).unwrap_or(&readings[0]);
-        let w: Vec<char> = word.chars().collect();
-        let mut i = 0;
-        while i + w.len() <= chars.len() {
-            if chars[i..i + w.len()] == w[..] && !out.iter().any(|o| o.chars.start < i + w.len() && i < o.chars.end) {
-                out.push(Ruby { chars: i..i + w.len(), reading: (*reading).to_owned() });
-                log::debug!("furigana: {word} read {reading} (romanization: {})", has_roman.is_some());
-                i += w.len();
-            } else {
-                i += 1;
-            }
-        }
-    }
     let Some(seg) = segmenter() else { return Vec::new() };
     // Each stretch of Japanese between spaces and Latin letters on its own: next to an
     // English word, the dictionary took 手 in "shine 手を" for the suffix しゅ.
@@ -232,6 +215,28 @@ pub fn annotate(text: &str, roman: Option<&str>) -> Vec<Ruby> {
                 if !out.iter().any(|o| o.chars.start < chars.end && chars.start < o.chars.end) {
                     out.push(Ruby { chars, reading: r.reading });
                 }
+            }
+        }
+    }
+    for (word, readings) in SUNG {
+        // Longest first: あした before あす.
+        let mut by_length: Vec<&&str> = readings.iter().collect();
+        by_length.sort_by_key(|k| std::cmp::Reverse(k.chars().count()));
+        let reading = has_roman.and_then(|_| by_length.into_iter().find(|k| sung(k))).unwrap_or(&readings[0]);
+        let w: Vec<char> = word.chars().collect();
+        let mut i = 0;
+        while i + w.len() <= chars.len() {
+            let span = i..i + w.len();
+            // Only where the dictionary read the word on its own or split it (一人 as
+            // いち + にん), not inside a longer word it knows (未来永劫).
+            let inside_longer = out.iter().any(|o| o.chars.start < span.end && span.start < o.chars.end && (o.chars.start < span.start || o.chars.end > span.end));
+            if chars[span.clone()] == w[..] && !inside_longer {
+                out.retain(|o| o.chars.end <= span.start || o.chars.start >= span.end);
+                out.push(Ruby { chars: span, reading: (*reading).to_owned() });
+                log::debug!("furigana: {word} read {reading} (romanization: {})", has_roman.is_some());
+                i += w.len();
+            } else {
+                i += 1;
             }
         }
     }
@@ -610,6 +615,14 @@ mod tests {
         assert_eq!(shown(text, &annotate(text, Some("kasuka na asu e"))), "かすかな未来(あす)へ");
         let text = "永遠に";
         assert_eq!(shown(text, &annotate(text, Some("towa ni"))), "永遠(とわ)に");
+    }
+
+    #[test]
+    fn a_word_on_the_list_inside_a_longer_one_is_left_to_the_dictionary() {
+        let text = "未来永劫誰もが";
+        assert_eq!(shown(text, &annotate(text, None)), "未来永劫(みらいえいごう)誰(だれ)もが");
+        let text = "一人で";
+        assert_eq!(shown(text, &annotate(text, None)), "一人(ひとり)で");
     }
 
     #[test]

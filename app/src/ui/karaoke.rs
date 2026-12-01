@@ -907,7 +907,7 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
     let (main, main_given) = if ruby { cut_given(main) } else { (main, Vec::new()) };
     let main_text = joined(&main);
     let font = cfg.main_font(&main_text);
-    let main_ruby = if ruby { readings(&main_text, main_given) } else { Vec::new() };
+    let main_ruby = if ruby { readings(&main_text, main_given, l.romanization.as_deref()) } else { Vec::new() };
     // Rows with furigana are taller by their height, all of it above the words.
     let ruby_font = |font: &FontId, rubies: &[crate::furigana::Ruby]| theme::lyric_font_for(&cfg.font, cfg.weight, font.size * RUBY_EM, &rubies.iter().map(|r| r.reading.as_str()).collect::<String>());
     let ruby_h = |fonts: &mut FontsView<'_>, rf: &FontId| text_size(fonts, "あ", rf).y * 0.95;
@@ -927,7 +927,7 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
         let (bg, bg_given) = if ruby { cut_given(bg) } else { (bg, Vec::new()) };
         let bg_text = joined(&bg);
         let font = cfg.bg_font(&bg_text);
-        let bg_ruby = if ruby { readings(&bg_text, bg_given) } else { Vec::new() };
+        let bg_ruby = if ruby { readings(&bg_text, bg_given, l.romanization.as_deref()) } else { Vec::new() };
         let (rf, rh) = if bg_ruby.is_empty() { (font.clone(), 0.0) } else { let rf = ruby_font(&font, &bg_ruby); let rh = ruby_h(fonts, &rf); (rf, rh) };
         let f = flow(fonts, bg, &font, content_w, line_h + rh, align, rtl, cfg.spacing * cfg.bg_em, cfg.word_gap * cfg.bg_em);
         for w in f.words {
@@ -1009,9 +1009,9 @@ fn cut_given(toks: Vec<Tok>) -> (Vec<Tok>, Vec<crate::furigana::Ruby>) {
 }
 
 /// The readings given in the lyrics, then the dictionary's over the kanji they leave.
-fn readings(text: &str, given: Vec<crate::furigana::Ruby>) -> Vec<crate::furigana::Ruby> {
+fn readings(text: &str, given: Vec<crate::furigana::Ruby>, roman: Option<&str>) -> Vec<crate::furigana::Ruby> {
     let mut all = given;
-    for r in crate::furigana::annotate(text) {
+    for r in crate::furigana::annotate(text, roman) {
         if !all.iter().any(|g| g.chars.start < r.chars.end && r.chars.start < g.chars.end) {
             all.push(r);
         }

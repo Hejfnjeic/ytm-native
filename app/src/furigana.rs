@@ -65,24 +65,107 @@ const VARIANTS: &[(char, char)] = &[
     ('﨑', '崎'), ('德', '徳'), ('稻', '稲'), ('卷', '巻'), ('觸', '触'), ('雙', '双'), ('滿', '満'), ('聽', '聴'),
 ];
 
-/// Words songs read their own way, over the dictionary's reading (身体 is sung からだ far
-/// more than しんたい) or that it splits apart (一人 as いち + にん).
-const SUNG: &[(&str, &str)] = &[("身体", "からだ"), ("一人", "ひとり"), ("二人", "ふたり")];
+/// Words songs read more than one way, and words the dictionary splits apart (一人 as
+/// いち + にん). Which one a line sings is told by its romanization when the lyrics have
+/// one; without, the first is shown: the one songs use most.
+const SUNG: &[(&str, &[&str])] = &[
+    ("身体", &["からだ", "しんたい"]),
+    ("一人", &["ひとり"]),
+    ("二人", &["ふたり"]),
+    ("運命", &["うんめい", "さだめ"]),
+    ("宇宙", &["うちゅう", "そら"]),
+    ("未来", &["みらい", "あす"]),
+    ("本気", &["ほんき", "まじ"]),
+    ("永遠", &["えいえん", "とわ"]),
+    ("永久", &["えいきゅう", "とわ"]),
+    ("地球", &["ちきゅう", "ほし"]),
+    ("明日", &["あした", "あす"]),
+    ("理由", &["りゆう", "わけ"]),
+    ("瞬間", &["しゅんかん", "とき"]),
+    ("時間", &["じかん", "とき"]),
+    ("故郷", &["こきょう", "ふるさと"]),
+    ("他人", &["たにん", "ひと"]),
+];
 
-/// The readings over `text`'s kanji, in order. None for text without kanji.
-pub fn annotate(text: &str) -> Vec<Ruby> {
+/// Hiragana in Hepburn romaji, long vowels and doubled letters folded as `fold` does.
+fn romaji(kana: &str) -> String {
+    const PAIRS: &[(&str, &str)] = &[
+        ("きゃ", "kya"), ("きゅ", "kyu"), ("きょ", "kyo"), ("しゃ", "sha"), ("しゅ", "shu"), ("しょ", "sho"), ("ちゃ", "cha"), ("ちゅ", "chu"),
+        ("ちょ", "cho"), ("にゃ", "nya"), ("にゅ", "nyu"), ("にょ", "nyo"), ("ひゃ", "hya"), ("ひゅ", "hyu"), ("ひょ", "hyo"), ("みゃ", "mya"),
+        ("みゅ", "myu"), ("みょ", "myo"), ("りゃ", "rya"), ("りゅ", "ryu"), ("りょ", "ryo"), ("ぎゃ", "gya"), ("ぎゅ", "gyu"), ("ぎょ", "gyo"),
+        ("じゃ", "ja"), ("じゅ", "ju"), ("じょ", "jo"), ("びゃ", "bya"), ("びゅ", "byu"), ("びょ", "byo"), ("ぴゃ", "pya"), ("ぴゅ", "pyu"), ("ぴょ", "pyo"),
+    ];
+    const ONE: &[(char, &str)] = &[
+        ('あ', "a"), ('い', "i"), ('う', "u"), ('え', "e"), ('お', "o"), ('か', "ka"), ('き', "ki"), ('く', "ku"), ('け', "ke"), ('こ', "ko"),
+        ('さ', "sa"), ('し', "shi"), ('す', "su"), ('せ', "se"), ('そ', "so"), ('た', "ta"), ('ち', "chi"), ('つ', "tsu"), ('て', "te"), ('と', "to"),
+        ('な', "na"), ('に', "ni"), ('ぬ', "nu"), ('ね', "ne"), ('の', "no"), ('は', "ha"), ('ひ', "hi"), ('ふ', "fu"), ('へ', "he"), ('ほ', "ho"),
+        ('ま', "ma"), ('み', "mi"), ('む', "mu"), ('め', "me"), ('も', "mo"), ('や', "ya"), ('ゆ', "yu"), ('よ', "yo"), ('ら', "ra"), ('り', "ri"),
+        ('る', "ru"), ('れ', "re"), ('ろ', "ro"), ('わ', "wa"), ('を', "o"), ('ん', "n"), ('が', "ga"), ('ぎ', "gi"), ('ぐ', "gu"), ('げ', "ge"),
+        ('ご', "go"), ('ざ', "za"), ('じ', "ji"), ('ず', "zu"), ('ぜ', "ze"), ('ぞ', "zo"), ('だ', "da"), ('ぢ', "ji"), ('づ', "zu"), ('で', "de"),
+        ('ど', "do"), ('ば', "ba"), ('び', "bi"), ('ぶ', "bu"), ('べ', "be"), ('ぼ', "bo"), ('ぱ', "pa"), ('ぴ', "pi"), ('ぷ', "pu"), ('ぺ', "pe"), ('ぽ', "po"),
+    ];
+    let chars: Vec<char> = kana.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let two: String = chars[i..(i + 2).min(chars.len())].iter().collect();
+        if let Some((_, r)) = PAIRS.iter().find(|(k, _)| *k == two) {
+            out.push_str(r);
+            i += 2;
+        } else if let Some((_, r)) = ONE.iter().find(|(k, _)| *k == chars[i]) {
+            out.push_str(r);
+            i += 1;
+        } else {
+            // っ and ー: doubled letters and long vowels are folded away anyway.
+            i += 1;
+        }
+    }
+    fold(&out)
+}
+
+/// Romaji compared loosely: letters only, long vowels (ō, ou, oo) and doubled letters as one.
+fn fold(roman: &str) -> String {
+    let plain: String = roman
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'ā' | 'â' => 'a',
+            'ī' | 'î' => 'i',
+            'ū' | 'û' => 'u',
+            'ē' | 'ê' => 'e',
+            'ō' | 'ô' => 'o',
+            c => c,
+        })
+        .filter(char::is_ascii_lowercase)
+        .collect();
+    let plain = plain.replace("ou", "o").replace("ei", "e");
+    let mut out = String::new();
+    for c in plain.chars() {
+        if !out.ends_with(c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The readings over `text`'s kanji, in order. None for text without kanji. `roman`: the
+/// line's romanization, when the lyrics have one, to pick between readings in `SUNG`.
+pub fn annotate(text: &str, roman: Option<&str>) -> Vec<Ruby> {
     if !text.chars().any(is_kanji) {
         return Vec::new();
     }
     let text: String = text.chars().map(|c| VARIANTS.iter().find(|(old, _)| *old == c).map_or(c, |v| v.1)).collect();
     let chars: Vec<char> = text.chars().collect();
     let mut out: Vec<Ruby> = Vec::new();
-    for (word, reading) in SUNG {
+    let roman = roman.map(fold).filter(|r| !r.is_empty());
+    for (word, readings) in SUNG {
+        let reading = roman.as_ref().and_then(|r| readings.iter().find(|k| r.contains(&romaji(k)))).unwrap_or(&readings[0]);
         let w: Vec<char> = word.chars().collect();
         let mut i = 0;
         while i + w.len() <= chars.len() {
             if chars[i..i + w.len()] == w[..] {
                 out.push(Ruby { chars: i..i + w.len(), reading: (*reading).to_owned() });
+                log::debug!("furigana: {word} read {reading} (romanization: {})", roman.is_some());
                 i += w.len();
             } else {
                 i += 1;
@@ -238,15 +321,15 @@ mod tests {
     #[test]
     fn lines_get_readings_over_their_kanji_only() {
         let text = "今日は雨が降っている";
-        assert_eq!(shown(text, &annotate(text)), "今日(きょう)は雨(あめ)が降(ふ)っている");
-        assert!(annotate("ひらがなだけ").is_empty());
-        assert!(annotate("Latin only").is_empty());
+        assert_eq!(shown(text, &annotate(text, None)), "今日(きょう)は雨(あめ)が降(ふ)っている");
+        assert!(annotate("ひらがなだけ", None).is_empty());
+        assert!(annotate("Latin only", None).is_empty());
     }
 
     #[test]
     fn positions_count_characters_after_other_scripts() {
         let text = "Hey 空へ";
-        assert_eq!(annotate(text), vec![Ruby { chars: 4..5, reading: "そら".into() }]);
+        assert_eq!(annotate(text, None), vec![Ruby { chars: 4..5, reading: "そら".into() }]);
     }
 
     #[test]
@@ -258,11 +341,22 @@ mod tests {
     #[test]
     fn songs_own_readings_and_old_kanji_forms() {
         let text = "私の身体";
-        assert_eq!(shown(text, &annotate(text)), "私(わたし)の身体(からだ)");
+        assert_eq!(shown(text, &annotate(text, Some("watashi no karada"))), "私(わたし)の身体(からだ)");
         let text = "一人で";
-        assert_eq!(shown(text, &annotate(text)), "一人(ひとり)で");
+        assert_eq!(shown(text, &annotate(text, None)), "一人(ひとり)で");
         let text = "遙かな";
-        assert_eq!(shown(text, &annotate(text)), "遙(はる)かな");
+        assert_eq!(shown(text, &annotate(text, None)), "遙(はる)かな");
+    }
+
+    #[test]
+    fn the_lines_romanization_picks_the_reading() {
+        let text = "この身体";
+        assert_eq!(shown(text, &annotate(text, None)), "この身体(からだ)");
+        assert_eq!(shown(text, &annotate(text, Some("kono karada"))), "この身体(からだ)");
+        assert_eq!(shown(text, &annotate(text, Some("Kono shintai"))), "この身体(しんたい)");
+        let text = "運命の人";
+        assert_eq!(shown(text, &annotate(text, Some("sadame no hito"))), "運命(さだめ)の人(ひと)");
+        assert_eq!(shown(text, &annotate(text, Some("unmei no hito"))), "運命(うんめい)の人(ひと)");
     }
 
     #[test]

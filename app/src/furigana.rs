@@ -53,14 +53,44 @@ fn segmenter() -> Option<&'static Segmenter> {
     .as_ref()
 }
 
+/// Older forms of kanji (and variants) as the dictionary has them, one for one, so
+/// positions in the text stay as they are: lyrics often write 遙 for 遥, 櫻 for 桜.
+const VARIANTS: &[(char, char)] = &[
+    ('遙', '遥'), ('櫻', '桜'), ('戀', '恋'), ('國', '国'), ('學', '学'), ('氣', '気'), ('聲', '声'), ('體', '体'),
+    ('與', '与'), ('來', '来'), ('圓', '円'), ('實', '実'), ('壽', '寿'), ('澤', '沢'), ('廣', '広'), ('龍', '竜'),
+    ('眞', '真'), ('黑', '黒'), ('會', '会'), ('繪', '絵'), ('變', '変'), ('爲', '為'), ('傳', '伝'), ('戰', '戦'),
+    ('歸', '帰'), ('鐵', '鉄'), ('驛', '駅'), ('樂', '楽'), ('燈', '灯'), ('舊', '旧'), ('發', '発'), ('萬', '万'),
+    ('獨', '独'), ('讀', '読'), ('靈', '霊'), ('嶋', '島'), ('曉', '暁'), ('惠', '恵'), ('盡', '尽'), ('螢', '蛍'),
+    ('鬪', '闘'), ('劍', '剣'), ('步', '歩'), ('淚', '涙'), ('團', '団'), ('邊', '辺'), ('邉', '辺'), ('髙', '高'),
+    ('﨑', '崎'), ('德', '徳'), ('稻', '稲'), ('卷', '巻'), ('觸', '触'), ('雙', '双'), ('滿', '満'), ('聽', '聴'),
+];
+
+/// Words songs read their own way, over the dictionary's reading (身体 is sung からだ far
+/// more than しんたい) or that it splits apart (一人 as いち + にん).
+const SUNG: &[(&str, &str)] = &[("身体", "からだ"), ("一人", "ひとり"), ("二人", "ふたり")];
+
 /// The readings over `text`'s kanji, in order. None for text without kanji.
 pub fn annotate(text: &str) -> Vec<Ruby> {
     if !text.chars().any(is_kanji) {
         return Vec::new();
     }
+    let text: String = text.chars().map(|c| VARIANTS.iter().find(|(old, _)| *old == c).map_or(c, |v| v.1)).collect();
+    let chars: Vec<char> = text.chars().collect();
+    let mut out: Vec<Ruby> = Vec::new();
+    for (word, reading) in SUNG {
+        let w: Vec<char> = word.chars().collect();
+        let mut i = 0;
+        while i + w.len() <= chars.len() {
+            if chars[i..i + w.len()] == w[..] {
+                out.push(Ruby { chars: i..i + w.len(), reading: (*reading).to_owned() });
+                i += w.len();
+            } else {
+                i += 1;
+            }
+        }
+    }
     let Some(seg) = segmenter() else { return Vec::new() };
-    let Ok(mut tokens) = seg.segment(Cow::Borrowed(text)) else { return Vec::new() };
-    let mut out = Vec::new();
+    let Ok(mut tokens) = seg.segment(Cow::Borrowed(text.as_str())) else { return Vec::new() };
     for t in tokens.iter_mut() {
         let surface = t.surface.to_string();
         if !surface.chars().any(is_kanji) {
@@ -71,10 +101,44 @@ pub fn annotate(text: &str) -> Vec<Ruby> {
         // IPADIC: the reading is the 8th field ("*" for words it doesn't know).
         let Some(reading) = t.get_detail(7).filter(|r| *r != "*" && !r.is_empty()).map(hiragana) else { continue };
         for r in split(&surface, &reading) {
-            out.push(Ruby { chars: r.chars.start + at..r.chars.end + at, reading: r.reading });
+            let chars = r.chars.start + at..r.chars.end + at;
+            if !out.iter().any(|o| o.chars.start < chars.end && chars.start < o.chars.end) {
+                out.push(Ruby { chars, reading: r.reading });
+            }
         }
     }
+    out.sort_by_key(|r| r.chars.start);
     out
+}
+
+/// Readings the lyrics give themselves, in brackets after the kanji: 永久（とわ）. Returns
+/// the characters to leave out (the brackets and what's in them) and those readings, at
+/// their kanji's places in the text without them.
+pub fn given(text: &str) -> (Vec<Range<usize>>, Vec<Ruby>) {
+    let chars: Vec<char> = text.chars().collect();
+    let (mut cut, mut rubies) = (Vec::new(), Vec::new());
+    let mut removed = 0;
+    let mut i = 0;
+    while i < chars.len() {
+        let open = chars[i] == '（' || chars[i] == '(';
+        let kanji_before = i > 0 && is_kanji(chars[i - 1]);
+        if open && kanji_before {
+            let close = chars[i + 1..].iter().position(|&c| c == '）' || c == ')').map(|p| i + 1 + p);
+            if let Some(end) = close.filter(|&e| e > i + 1 && chars[i + 1..e].iter().all(|&c| is_kana(c))) {
+                let mut start = i;
+                while start > 0 && is_kanji(chars[start - 1]) {
+                    start -= 1;
+                }
+                rubies.push(Ruby { chars: start - removed..i - removed, reading: chars[i + 1..end].iter().collect() });
+                cut.push(i..end + 1);
+                removed += end + 1 - i;
+                i = end + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    (cut, rubies)
 }
 
 /// A word's reading over its own kanji runs: the kana it's written with are found in the
@@ -141,7 +205,7 @@ fn fit(chars: &[char], read: &[char], runs: &[(Range<usize>, bool)], run: usize,
 
 #[cfg(test)]
 mod tests {
-    use super::{Ruby, annotate, japanese, split};
+    use super::{Ruby, annotate, given, japanese, split};
 
     fn shown(text: &str, rubies: &[Ruby]) -> String {
         let chars: Vec<char> = text.chars().collect();
@@ -189,5 +253,25 @@ mod tests {
     fn only_lyrics_with_kana_count_as_japanese() {
         assert!(japanese(["我爱你", "空を見た"].into_iter()));
         assert!(!japanese(["我爱你", "月亮代表我的心"].into_iter()));
+    }
+
+    #[test]
+    fn songs_own_readings_and_old_kanji_forms() {
+        let text = "私の身体";
+        assert_eq!(shown(text, &annotate(text)), "私(わたし)の身体(からだ)");
+        let text = "一人で";
+        assert_eq!(shown(text, &annotate(text)), "一人(ひとり)で");
+        let text = "遙かな";
+        assert_eq!(shown(text, &annotate(text)), "遙(はる)かな");
+    }
+
+    #[test]
+    fn readings_in_brackets_are_taken_and_left_out() {
+        let (cut, r) = given("は永久（とわ）へと汚(けが)れる");
+        assert_eq!(cut, vec![3..7, 10..14]);
+        assert_eq!(r, vec![Ruby { chars: 1..3, reading: "とわ".into() }, Ruby { chars: 5..6, reading: "けが".into() }]);
+        // Brackets that aren't a reading stay.
+        assert!(given("君（Remix）").0.is_empty());
+        assert!(given("（とわ）").0.is_empty());
     }
 }

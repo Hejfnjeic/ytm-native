@@ -904,12 +904,13 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
     let (main, bg): (Vec<Tok>, Vec<Tok>) = toks.into_iter().partition(|t| !t.bg);
     let joined = |toks: &[Tok]| toks.iter().map(|t| t.text.as_str()).collect::<String>();
     let (main, bg) = (numbered(main), numbered(bg));
+    let (main, main_given) = if ruby { cut_given(main) } else { (main, Vec::new()) };
     let main_text = joined(&main);
     let font = cfg.main_font(&main_text);
-    let main_ruby = if ruby { crate::furigana::annotate(&main_text) } else { Vec::new() };
+    let main_ruby = if ruby { readings(&main_text, main_given) } else { Vec::new() };
     // Rows with furigana are taller by their height, all of it above the words.
     let ruby_font = |font: &FontId, rubies: &[crate::furigana::Ruby]| theme::lyric_font_for(&cfg.font, cfg.weight, font.size * RUBY_EM, &rubies.iter().map(|r| r.reading.as_str()).collect::<String>());
-    let ruby_h = |fonts: &mut FontsView<'_>, rf: &FontId| text_size(fonts, "あ", rf).y * 0.8;
+    let ruby_h = |fonts: &mut FontsView<'_>, rf: &FontId| text_size(fonts, "あ", rf).y * 0.95;
     let (rf, rh) = if main_ruby.is_empty() { (font.clone(), 0.0) } else { let rf = ruby_font(&font, &main_ruby); let rh = ruby_h(fonts, &rf); (rf, rh) };
     let row_h = line_h + rh;
     let f = if cfg.balance { balanced(fonts, main, &font, content_w, row_h, align, rtl, cfg) } else { flow(fonts, main, &font, content_w, row_h, align, rtl, cfg.spacing, cfg.word_gap) };
@@ -917,22 +918,23 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
         block.words.push(Word { pos: w.pos + vec2(0.0, y + rh * 0.5), ..w });
     }
     block.groups = f.groups;
-    place_rubies(fonts, &block.words, &main_ruby, &rf, &mut block.rubies, &mut block.ruby_groups);
+    place_rubies(fonts, &block.words, &main_ruby, &rf, content_w, &mut block.rubies, &mut block.ruby_groups);
     y += f.height;
     if bg.iter().any(|t| !t.space) {
         y += em * cfg.bg_gap;
         let base = block.words.len();
         let g0 = block.groups.len();
+        let (bg, bg_given) = if ruby { cut_given(bg) } else { (bg, Vec::new()) };
         let bg_text = joined(&bg);
         let font = cfg.bg_font(&bg_text);
-        let bg_ruby = if ruby { crate::furigana::annotate(&bg_text) } else { Vec::new() };
+        let bg_ruby = if ruby { readings(&bg_text, bg_given) } else { Vec::new() };
         let (rf, rh) = if bg_ruby.is_empty() { (font.clone(), 0.0) } else { let rf = ruby_font(&font, &bg_ruby); let rh = ruby_h(fonts, &rf); (rf, rh) };
         let f = flow(fonts, bg, &font, content_w, line_h + rh, align, rtl, cfg.spacing * cfg.bg_em, cfg.word_gap * cfg.bg_em);
         for w in f.words {
             block.words.push(Word { pos: w.pos + vec2(0.0, y + rh * 0.5), group: w.group + g0, ..w });
         }
         block.groups.extend(f.groups.into_iter().map(|g| Group { first: g.first + base, words: g.words.start + base..g.words.end + base, ..g }));
-        place_rubies(fonts, &block.words[base..], &bg_ruby, &rf, &mut block.rubies, &mut block.ruby_groups);
+        place_rubies(fonts, &block.words[base..], &bg_ruby, &rf, content_w, &mut block.rubies, &mut block.ruby_groups);
         y += f.height;
     }
     let gap = em / 6.0; // margin-top: 8px at 48 px
@@ -983,6 +985,41 @@ fn build_block(fonts: &mut FontsView<'_>, cfg: &Cfg, l: &Line, index: usize, wid
     block
 }
 
+/// Readings the lyrics give in brackets after kanji (`furigana::given`) taken out of the
+/// tokens: they're shown as furigana instead. A token left empty gives its time to the word
+/// before it.
+fn cut_given(toks: Vec<Tok>) -> (Vec<Tok>, Vec<crate::furigana::Ruby>) {
+    let text: String = toks.iter().map(|t| t.text.as_str()).collect();
+    let (cut, given) = crate::furigana::given(&text);
+    if cut.is_empty() {
+        return (toks, given);
+    }
+    let mut out: Vec<Tok> = Vec::new();
+    for t in toks {
+        let kept: String = t.text.chars().enumerate().filter(|(i, _)| !cut.iter().any(|r| r.contains(&(t.at + i)))).map(|(_, c)| c).collect();
+        if kept.is_empty() {
+            if let Some(p) = out.iter_mut().rev().find(|p| !p.space) {
+                p.dur = p.dur.max(t.start + t.dur - p.start);
+            }
+            continue;
+        }
+        out.push(Tok { text: kept, ..t });
+    }
+    (numbered(out), given)
+}
+
+/// The readings given in the lyrics, then the dictionary's over the kanji they leave.
+fn readings(text: &str, given: Vec<crate::furigana::Ruby>) -> Vec<crate::furigana::Ruby> {
+    let mut all = given;
+    for r in crate::furigana::annotate(text) {
+        if !all.iter().any(|g| g.chars.start < r.chars.end && r.chars.start < g.chars.end) {
+            all.push(r);
+        }
+    }
+    all.sort_by_key(|r| r.chars.start);
+    all
+}
+
 /// Tokens numbered by where each starts in their joined text.
 fn numbered(mut toks: Vec<Tok>) -> Vec<Tok> {
     let mut at = 0;
@@ -994,8 +1031,10 @@ fn numbered(mut toks: Vec<Tok>) -> Vec<Tok> {
 }
 
 /// Furigana as words of their own over the kanji they read (`rubies` count characters in
-/// the text `words` were laid out from): centred over them, lit as they're sung.
-fn place_rubies(fonts: &mut FontsView<'_>, words: &[Word], rubies: &[crate::furigana::Ruby], font: &FontId, out: &mut Vec<Word>, groups: &mut Vec<Group>) {
+/// the text `words` were laid out from): centred over them, lit as they're sung, and kept
+/// within the line's width `max_w`.
+#[allow(clippy::too_many_arguments)]
+fn place_rubies(fonts: &mut FontsView<'_>, words: &[Word], rubies: &[crate::furigana::Ruby], font: &FontId, max_w: f32, out: &mut Vec<Word>, groups: &mut Vec<Group>) {
     let first = out.len();
     for r in rubies {
         // The pieces of the words its kanji are in: (word, from, to) in the word's characters.
@@ -1041,7 +1080,7 @@ fn place_rubies(fonts: &mut FontsView<'_>, words: &[Word], rubies: &[crate::furi
             let start = w0.start + w0.dur * a0 as f64 / n0;
             let end = w1.start + w1.dur * b1 as f64 / n1;
             // Its bottom a little into the top of the line's box, just over the glyphs.
-            let base_top = w0.pos.y + (w0.h - w0.font.size) * 0.5 + w0.font.size * 0.08;
+            let base_top = w0.pos.y + (w0.h - w0.font.size) * 0.5 - w0.font.size * 0.04;
             groups.push(Group { first: out.len(), words: out.len()..out.len() + 1, wobbles: false });
             out.push(Word {
                 text,
@@ -1062,13 +1101,26 @@ fn place_rubies(fonts: &mut FontsView<'_>, words: &[Word], rubies: &[crate::furi
             });
         }
     }
-    // Readings wider than their kanji don't run into each other: each pushed right of the last.
+    // Readings wider than their kanji don't run into each other or past the line's ends
+    // (a long one over the first or last kanji would leave the screen): each is pushed right
+    // of the one before, then back left from the end, then right of the start.
     let gap = font.size * 0.15;
+    let same_row = |a: &Word, b: &Word| (a.pos.y - b.pos.y).abs() < 1.0;
     for i in first + 1..out.len() {
         let (prev, cur) = (&out[i - 1], &out[i]);
-        if (prev.pos.y - cur.pos.y).abs() < 1.0 && cur.pos.x < prev.pos.x + prev.w + gap {
+        if same_row(prev, cur) && cur.pos.x < prev.pos.x + prev.w + gap {
             out[i].pos.x = prev.pos.x + prev.w + gap;
         }
+    }
+    for i in (first..out.len()).rev() {
+        let mut right = max_w;
+        if i + 1 < out.len() && same_row(&out[i], &out[i + 1]) {
+            right = right.min(out[i + 1].pos.x - gap);
+        }
+        if out[i].pos.x + out[i].w > right {
+            out[i].pos.x = right - out[i].w;
+        }
+        out[i].pos.x = out[i].pos.x.max(0.0);
     }
 }
 

@@ -73,18 +73,33 @@ const SUNG: &[(&str, &[&str])] = &[
     ("一人", &["ひとり"]),
     ("二人", &["ふたり"]),
     ("運命", &["うんめい", "さだめ"]),
+    ("宿命", &["しゅくめい", "さだめ"]),
     ("宇宙", &["うちゅう", "そら"]),
-    ("未来", &["みらい", "あす"]),
-    ("本気", &["ほんき", "まじ"]),
-    ("永遠", &["えいえん", "とわ"]),
-    ("永久", &["えいきゅう", "とわ"]),
-    ("地球", &["ちきゅう", "ほし"]),
+    ("天空", &["てんくう", "そら"]),
+    ("未来", &["みらい", "あした", "あす"]),
     ("明日", &["あした", "あす"]),
+    ("本気", &["ほんき", "まじ"]),
+    ("本当", &["ほんとう", "ほんと"]),
+    ("真実", &["しんじつ", "ほんとう", "ほんと"]),
+    ("現実", &["げんじつ", "りある"]),
+    ("永遠", &["えいえん", "とわ"]),
+    ("永久", &["えいきゅう", "とわ", "とこしえ"]),
+    ("地球", &["ちきゅう", "ほし"]),
+    ("惑星", &["わくせい", "ほし"]),
     ("理由", &["りゆう", "わけ"]),
+    ("意味", &["いみ", "わけ"]),
     ("瞬間", &["しゅんかん", "とき"]),
     ("時間", &["じかん", "とき"]),
+    ("時代", &["じだい", "とき"]),
+    ("季節", &["きせつ", "とき"]),
+    ("刹那", &["せつな", "とき"]),
     ("故郷", &["こきょう", "ふるさと"]),
     ("他人", &["たにん", "ひと"]),
+    ("恋人", &["こいびと", "ひと"]),
+    ("強敵", &["きょうてき", "とも"]),
+    ("仲間", &["なかま", "とも"]),
+    ("親友", &["しんゆう", "とも"]),
+    ("今日", &["きょう", "こんにち"]),
 ];
 
 /// Hiragana in Hepburn romaji, long vowels and doubled letters folded as `fold` does.
@@ -157,13 +172,23 @@ pub fn annotate(text: &str, roman: Option<&str>) -> Vec<Ruby> {
     let text: String = text.chars().map(|c| VARIANTS.iter().find(|(old, _)| *old == c).map_or(c, |v| v.1)).collect();
     let chars: Vec<char> = text.chars().collect();
     let mut out: Vec<Ruby> = Vec::new();
-    let roman = roman.map(fold).filter(|r| !r.is_empty());
+    // The romanization's words, folded; a reading counts when a word, or a word with the
+    // next one (particles can be written apart or not), starts with it.
+    let words: Vec<String> = roman.map(|r| r.split(|c: char| c.is_whitespace() || c == '-' || c == '\'').map(fold).filter(|w| !w.is_empty()).collect()).unwrap_or_default();
+    let sung = |k: &str| {
+        let k = romaji(k);
+        (0..words.len()).any(|i| words[i].starts_with(&k) || words.get(i + 1).is_some_and(|n| format!("{}{n}", words[i]).starts_with(&k) && k.len() > words[i].len()))
+    };
+    let roman = (!words.is_empty()).then_some(());
     for (word, readings) in SUNG {
-        let reading = roman.as_ref().and_then(|r| readings.iter().find(|k| r.contains(&romaji(k)))).unwrap_or(&readings[0]);
+        // Longest first: あした before あす.
+        let mut by_length: Vec<&&str> = readings.iter().collect();
+        by_length.sort_by_key(|k| std::cmp::Reverse(k.chars().count()));
+        let reading = roman.and_then(|_| by_length.into_iter().find(|k| sung(k))).unwrap_or(&readings[0]);
         let w: Vec<char> = word.chars().collect();
         let mut i = 0;
         while i + w.len() <= chars.len() {
-            if chars[i..i + w.len()] == w[..] {
+            if chars[i..i + w.len()] == w[..] && !out.iter().any(|o| o.chars.start < i + w.len() && i < o.chars.end) {
                 out.push(Ruby { chars: i..i + w.len(), reading: (*reading).to_owned() });
                 log::debug!("furigana: {word} read {reading} (romanization: {})", roman.is_some());
                 i += w.len();
@@ -357,6 +382,13 @@ mod tests {
         let text = "運命の人";
         assert_eq!(shown(text, &annotate(text, Some("sadame no hito"))), "運命(さだめ)の人(ひと)");
         assert_eq!(shown(text, &annotate(text, Some("unmei no hito"))), "運命(うんめい)の人(ひと)");
+        // Only whole words count: "asu" in "kasuka" isn't 明日.
+        let text = "未来へ";
+        assert_eq!(shown(text, &annotate(text, Some("kasuka na ashita e"))), "未来(あした)へ");
+        assert_eq!(shown(text, &annotate(text, Some("kasuka e"))), "未来(みらい)へ");
+        assert_eq!(shown(text, &annotate(text, Some("asu e"))), "未来(あす)へ");
+        let text = "永遠に";
+        assert_eq!(shown(text, &annotate(text, Some("towa ni"))), "永遠(とわ)に");
     }
 
     #[test]

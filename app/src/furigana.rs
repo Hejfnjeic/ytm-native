@@ -104,21 +104,31 @@ const SUNG: &[(&str, &[&str])] = &[
 
 /// Hiragana in Hepburn romaji, long vowels and doubled letters folded as `fold` does.
 fn romaji(kana: &str) -> String {
-    const PAIRS: &[(&str, &str)] = &[
-        ("きゃ", "kya"), ("きゅ", "kyu"), ("きょ", "kyo"), ("しゃ", "sha"), ("しゅ", "shu"), ("しょ", "sho"), ("ちゃ", "cha"), ("ちゅ", "chu"),
-        ("ちょ", "cho"), ("にゃ", "nya"), ("にゅ", "nyu"), ("にょ", "nyo"), ("ひゃ", "hya"), ("ひゅ", "hyu"), ("ひょ", "hyo"), ("みゃ", "mya"),
-        ("みゅ", "myu"), ("みょ", "myo"), ("りゃ", "rya"), ("りゅ", "ryu"), ("りょ", "ryo"), ("ぎゃ", "gya"), ("ぎゅ", "gyu"), ("ぎょ", "gyo"),
-        ("じゃ", "ja"), ("じゅ", "ju"), ("じょ", "jo"), ("びゃ", "bya"), ("びゅ", "byu"), ("びょ", "byo"), ("ぴゃ", "pya"), ("ぴゅ", "pyu"), ("ぴょ", "pyo"),
-    ];
-    const ONE: &[(char, &str)] = &[
-        ('あ', "a"), ('い', "i"), ('う', "u"), ('え', "e"), ('お', "o"), ('か', "ka"), ('き', "ki"), ('く', "ku"), ('け', "ke"), ('こ', "ko"),
-        ('さ', "sa"), ('し', "shi"), ('す', "su"), ('せ', "se"), ('そ', "so"), ('た', "ta"), ('ち', "chi"), ('つ', "tsu"), ('て', "te"), ('と', "to"),
-        ('な', "na"), ('に', "ni"), ('ぬ', "nu"), ('ね', "ne"), ('の', "no"), ('は', "ha"), ('ひ', "hi"), ('ふ', "fu"), ('へ', "he"), ('ほ', "ho"),
-        ('ま', "ma"), ('み', "mi"), ('む', "mu"), ('め', "me"), ('も', "mo"), ('や', "ya"), ('ゆ', "yu"), ('よ', "yo"), ('ら', "ra"), ('り', "ri"),
-        ('る', "ru"), ('れ', "re"), ('ろ', "ro"), ('わ', "wa"), ('を', "o"), ('ん', "n"), ('が', "ga"), ('ぎ', "gi"), ('ぐ', "gu"), ('げ', "ge"),
-        ('ご', "go"), ('ざ', "za"), ('じ', "ji"), ('ず', "zu"), ('ぜ', "ze"), ('ぞ', "zo"), ('だ', "da"), ('ぢ', "ji"), ('づ', "zu"), ('で', "de"),
-        ('ど', "do"), ('ば', "ba"), ('び', "bi"), ('ぶ', "bu"), ('べ', "be"), ('ぼ', "bo"), ('ぱ', "pa"), ('ぴ', "pi"), ('ぷ', "pu"), ('ぺ', "pe"), ('ぽ', "po"),
-    ];
+    fold(&romaji_raw(kana))
+}
+
+/// Two-kana syllables in Hepburn romaji.
+const PAIRS: &[(&str, &str)] = &[
+    ("きゃ", "kya"), ("きゅ", "kyu"), ("きょ", "kyo"), ("しゃ", "sha"), ("しゅ", "shu"), ("しょ", "sho"), ("ちゃ", "cha"), ("ちゅ", "chu"),
+    ("ちょ", "cho"), ("にゃ", "nya"), ("にゅ", "nyu"), ("にょ", "nyo"), ("ひゃ", "hya"), ("ひゅ", "hyu"), ("ひょ", "hyo"), ("みゃ", "mya"),
+    ("みゅ", "myu"), ("みょ", "myo"), ("りゃ", "rya"), ("りゅ", "ryu"), ("りょ", "ryo"), ("ぎゃ", "gya"), ("ぎゅ", "gyu"), ("ぎょ", "gyo"),
+    ("じゃ", "ja"), ("じゅ", "ju"), ("じょ", "jo"), ("びゃ", "bya"), ("びゅ", "byu"), ("びょ", "byo"), ("ぴゃ", "pya"), ("ぴゅ", "pyu"), ("ぴょ", "pyo"),
+    ("ふぁ", "fa"), ("ふぃ", "fi"), ("ふぇ", "fe"), ("ふぉ", "fo"), ("てぃ", "ti"), ("でぃ", "di"), ("うぃ", "wi"), ("うぇ", "we"), ("うぉ", "wo"),
+    ("しぇ", "she"), ("じぇ", "je"), ("ちぇ", "che"), ("ゔぁ", "va"), ("ゔぃ", "vi"), ("ゔぇ", "ve"), ("ゔぉ", "vo"),
+];
+/// One-kana syllables in Hepburn romaji.
+const ONE: &[(char, &str)] = &[
+    ('あ', "a"), ('い', "i"), ('う', "u"), ('え', "e"), ('お', "o"), ('か', "ka"), ('き', "ki"), ('く', "ku"), ('け', "ke"), ('こ', "ko"),
+    ('さ', "sa"), ('し', "shi"), ('す', "su"), ('せ', "se"), ('そ', "so"), ('た', "ta"), ('ち', "chi"), ('つ', "tsu"), ('て', "te"), ('と', "to"),
+    ('な', "na"), ('に', "ni"), ('ぬ', "nu"), ('ね', "ne"), ('の', "no"), ('は', "ha"), ('ひ', "hi"), ('ふ', "fu"), ('へ', "he"), ('ほ', "ho"),
+    ('ま', "ma"), ('み', "mi"), ('む', "mu"), ('め', "me"), ('も', "mo"), ('や', "ya"), ('ゆ', "yu"), ('よ', "yo"), ('ら', "ra"), ('り', "ri"),
+    ('る', "ru"), ('れ', "re"), ('ろ', "ro"), ('わ', "wa"), ('を', "o"), ('ん', "n"), ('が', "ga"), ('ぎ', "gi"), ('ぐ', "gu"), ('げ', "ge"),
+    ('ご', "go"), ('ざ', "za"), ('じ', "ji"), ('ず', "zu"), ('ぜ', "ze"), ('ぞ', "zo"), ('だ', "da"), ('ぢ', "ji"), ('づ', "zu"), ('で', "de"),
+    ('ゔ', "vu"), ('ど', "do"), ('ば', "ba"), ('び', "bi"), ('ぶ', "bu"), ('べ', "be"), ('ぼ', "bo"), ('ぱ', "pa"), ('ぴ', "pi"), ('ぷ', "pu"), ('ぺ', "pe"), ('ぽ', "po"),
+];
+
+/// Hiragana in Hepburn romaji, as written (`romaji` folds it).
+fn romaji_raw(kana: &str) -> String {
     let chars: Vec<char> = kana.chars().collect();
     let mut out = String::new();
     let mut i = 0;
@@ -135,7 +145,7 @@ fn romaji(kana: &str) -> String {
             i += 1;
         }
     }
-    fold(&out)
+    out
 }
 
 /// Romaji compared loosely: letters only, long vowels (ō, ou, oo) and doubled letters as one.
@@ -179,18 +189,18 @@ pub fn annotate(text: &str, roman: Option<&str>) -> Vec<Ruby> {
         let k = romaji(k);
         (0..words.len()).any(|i| words[i].starts_with(&k) || words.get(i + 1).is_some_and(|n| format!("{}{n}", words[i]).starts_with(&k) && k.len() > words[i].len()))
     };
-    let roman = (!words.is_empty()).then_some(());
+    let has_roman = (!words.is_empty()).then_some(());
     for (word, readings) in SUNG {
         // Longest first: あした before あす.
         let mut by_length: Vec<&&str> = readings.iter().collect();
         by_length.sort_by_key(|k| std::cmp::Reverse(k.chars().count()));
-        let reading = roman.and_then(|_| by_length.into_iter().find(|k| sung(k))).unwrap_or(&readings[0]);
+        let reading = has_roman.and_then(|_| by_length.into_iter().find(|k| sung(k))).unwrap_or(&readings[0]);
         let w: Vec<char> = word.chars().collect();
         let mut i = 0;
         while i + w.len() <= chars.len() {
             if chars[i..i + w.len()] == w[..] && !out.iter().any(|o| o.chars.start < i + w.len() && i < o.chars.end) {
                 out.push(Ruby { chars: i..i + w.len(), reading: (*reading).to_owned() });
-                log::debug!("furigana: {word} read {reading} (romanization: {})", roman.is_some());
+                log::debug!("furigana: {word} read {reading} (romanization: {})", has_roman.is_some());
                 i += w.len();
             } else {
                 i += 1;
@@ -198,25 +208,236 @@ pub fn annotate(text: &str, roman: Option<&str>) -> Vec<Ruby> {
         }
     }
     let Some(seg) = segmenter() else { return Vec::new() };
-    let Ok(mut tokens) = seg.segment(Cow::Borrowed(text.as_str())) else { return Vec::new() };
-    for t in tokens.iter_mut() {
-        let surface = t.surface.to_string();
-        if !surface.chars().any(is_kanji) {
+    // Each stretch of Japanese between spaces and Latin letters on its own: next to an
+    // English word, the dictionary took 手 in "shine 手を" for the suffix しゅ.
+    log::trace!("furigana: romanization {roman:?}");
+    let mut i = 0;
+    while i < chars.len() {
+        if apart(chars[i]) {
+            i += 1;
             continue;
         }
-        // Where the token starts, in characters.
-        let at = text[..t.byte_start.min(text.len())].chars().count();
-        // IPADIC: the reading is the 8th field ("*" for words it doesn't know).
-        let Some(reading) = t.get_detail(7).filter(|r| *r != "*" && !r.is_empty()).map(hiragana) else { continue };
-        for r in split(&surface, &reading) {
-            let chars = r.chars.start + at..r.chars.end + at;
-            if !out.iter().any(|o| o.chars.start < chars.end && chars.start < o.chars.end) {
-                out.push(Ruby { chars, reading: r.reading });
+        let start = i;
+        while i < chars.len() && !apart(chars[i]) {
+            i += 1;
+        }
+        let chunk: String = chars[start..i].iter().collect();
+        if !chunk.chars().any(is_kanji) {
+            continue;
+        }
+        for (surface, reading, at) in best_reading(seg, &chunk) {
+            let Some(reading) = reading.filter(|_| surface.chars().any(is_kanji)) else { continue };
+            for r in split(&surface, &reading) {
+                let chars = r.chars.start + start + at..r.chars.end + start + at;
+                if !out.iter().any(|o| o.chars.start < chars.end && chars.start < o.chars.end) {
+                    out.push(Ruby { chars, reading: r.reading });
+                }
             }
         }
     }
+    // The romanization says how each kanji run is sung: where the dictionary's reading
+    // differs (失くせない isn't しつ, 彷徨って isn't ほうこう), it goes by the romanization.
+    if let Some(sung) = roman.and_then(|r| sung_runs(&chars, r, &out)) {
+        for (run, kana) in sung {
+            let had: String = out.iter().filter(|o| o.chars.start >= run.start && o.chars.end <= run.end).map(|o| o.reading.as_str()).collect();
+            let covered: usize = out.iter().filter(|o| o.chars.start >= run.start && o.chars.end <= run.end).map(|o| o.chars.len()).sum();
+            if covered == run.len() && romaji(&had) == romaji(&kana) {
+                continue;
+            }
+            log::debug!("furigana: {} sung {kana}, not {had:?}", chars[run.clone()].iter().collect::<String>());
+            out.retain(|o| o.chars.end <= run.start || o.chars.start >= run.end);
+            out.push(Ruby { chars: run, reading: kana });
+        }
+    }
     out.sort_by_key(|r| r.chars.start);
+    log::trace!("furigana: {text:?} -> {:?}", out.iter().map(|r| (r.chars.clone(), r.reading.as_str())).collect::<Vec<_>>());
     out
+}
+
+/// Where a line's Japanese is cut into stretches read on their own: spaces, Latin letters
+/// and digits, and punctuation.
+fn apart(c: char) -> bool {
+    c.is_whitespace()
+        || c.is_ascii()
+        || matches!(c as u32, 0xFF01..=0xFF5E | 0x3000..=0x3004 | 0x3008..=0x3011 | 0x3014..=0x301F | 0x2010..=0x206F)
+}
+
+/// A stretch of Japanese as words: (written, reading in hiragana, where it starts in
+/// characters), as the dictionary reads it.
+fn best_reading(seg: &Segmenter, chunk: &str) -> Vec<(String, Option<String>, usize)> {
+    let Ok(mut tokens) = seg.segment(Cow::Borrowed(chunk)) else { return Vec::new() };
+    tokens
+        .iter_mut()
+        .map(|t| {
+            let surface = t.surface.to_string();
+            let at = chunk[..t.byte_start.min(chunk.len())].chars().count();
+            // IPADIC: the reading is the 8th field ("*" for words it doesn't know).
+            let reading = t.get_detail(7).filter(|r| *r != "*" && !r.is_empty()).map(hiragana);
+            (surface, reading, at)
+        })
+        .collect()
+}
+
+/// One step of a line lined up with its romanization.
+enum Piece {
+    /// Kana: any of these spellings (は as "ha" or "wa", ん as "n" or "m").
+    Lit(Vec<&'static str>),
+    /// っ: the next consonant doubled.
+    Double,
+    /// A run of kanji: what it's read as is what's left between its neighbours.
+    Kanji(usize),
+}
+
+/// The spellings a syllable can have in a romanization.
+fn spellings(kana: &str) -> Vec<&'static str> {
+    match kana {
+        "は" => vec!["wa", "ha"],
+        "へ" => vec!["e", "he"],
+        "を" => vec!["o", "wo"],
+        "ん" => vec!["n", "m"],
+        "ぢ" => vec!["ji", "di"],
+        "づ" => vec!["zu", "du"],
+        "ー" => vec!["a", "i", "u", "e", "o", ""],
+        _ => PAIRS.iter().find(|(k, _)| *k == kana).map(|p| p.1).or_else(|| ONE.iter().find(|(k, _)| kana.starts_with(*k) && kana.chars().count() == 1).map(|o| o.1)).map_or_else(Vec::new, |r| vec![r]),
+    }
+}
+
+/// What each kanji run in `chars` is read as, by the line's romanization `roman`: the
+/// whole line (kana, Latin letters, digits) has to line up with it, end to end, or None.
+/// `known`: the dictionary's readings, tried first where they fit.
+fn sung_runs(chars: &[char], roman: &str, known: &[Ruby]) -> Option<Vec<(Range<usize>, String)>> {
+    let demacron = |c: char| match c {
+        'ā' | 'â' => 'a',
+        'ī' | 'î' => 'i',
+        'ū' | 'û' => 'u',
+        'ē' | 'ê' => 'e',
+        'ō' | 'ô' => 'o',
+        c => c,
+    };
+    let target: Vec<u8> = roman.to_lowercase().chars().map(demacron).filter(char::is_ascii_alphanumeric).map(|c| c as u8).collect();
+    let (mut pieces, mut runs) = (Vec::new(), Vec::new());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if is_kanji(c) {
+            let s = i;
+            while i < chars.len() && is_kanji(chars[i]) {
+                i += 1;
+            }
+            runs.push(s..i);
+            pieces.push(Piece::Kanji(runs.len() - 1));
+            continue;
+        }
+        if is_kana(c) {
+            let kana = hiragana(&c.to_string());
+            let pair: String = chars[i..(i + 2).min(chars.len())].iter().collect();
+            let pair = hiragana(&pair);
+            if PAIRS.iter().any(|(k, _)| *k == pair) {
+                pieces.push(Piece::Lit(spellings(&pair)));
+                i += 2;
+                continue;
+            }
+            if kana == "っ" {
+                pieces.push(Piece::Double);
+            } else {
+                let s = spellings(&kana);
+                if s.is_empty() {
+                    return None;
+                }
+                pieces.push(Piece::Lit(s));
+            }
+        } else if c.is_ascii_alphanumeric() {
+            pieces.push(Piece::Lit(vec![ASCII[c.to_ascii_lowercase() as usize - 0x30]]));
+        }
+        i += 1;
+    }
+    if runs.is_empty() {
+        return None;
+    }
+    let mut caps = vec![0..0; runs.len()];
+    let hints: Vec<Option<String>> = runs
+        .iter()
+        .map(|run| {
+            let inside: Vec<&Ruby> = known.iter().filter(|o| o.chars.start >= run.start && o.chars.end <= run.end).collect();
+            let covered: usize = inside.iter().map(|o| o.chars.len()).sum();
+            (covered == run.len()).then(|| romaji_raw(&inside.iter().map(|o| o.reading.as_str()).collect::<String>()))
+        })
+        .collect();
+    let mut dead = std::collections::HashSet::new();
+    if !line_up(&pieces, 0, &target, 0, &mut caps, &hints, &mut dead) {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (run, cap) in runs.into_iter().zip(caps) {
+        out.push((run, kana_of(std::str::from_utf8(&target[cap]).ok()?)?));
+    }
+    Some(out)
+}
+
+/// Single ASCII letters and digits as `&'static str`, by code point from '0'.
+const ASCII: [&str; 75] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ":", ";", "<", "=", ">", "?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T",
+    "U", "V", "W", "X", "Y", "Z", "[", "\\", "]", "^", "_", "`", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+];
+
+/// `pieces` from `p` on lined up with `target` from `t` on, to its end. Kanji runs take as
+/// little as lets the rest line up. `dead`: places already found not to line up.
+fn line_up(pieces: &[Piece], p: usize, target: &[u8], t: usize, caps: &mut [Range<usize>], hints: &[Option<String>], dead: &mut std::collections::HashSet<(usize, usize)>) -> bool {
+    if dead.contains(&(p, t)) {
+        return false;
+    }
+    let Some(piece) = pieces.get(p) else { return t == target.len() };
+    let fits = match piece {
+        Piece::Lit(spellings) => spellings.iter().any(|s| target[t..].starts_with(s.as_bytes()) && line_up(pieces, p + 1, target, t + s.len(), caps, hints, dead)),
+        Piece::Double => {
+            let doubled = t + 1 < target.len() && !b"aiueon".contains(&target[t]) && (target[t + 1] == target[t] || (target[t] == b't' && target[t + 1] == b'c'));
+            (doubled && line_up(pieces, p + 1, target, t + 1, caps, hints, dead)) || line_up(pieces, p + 1, target, t, caps, hints, dead)
+        }
+        Piece::Kanji(k) => {
+            // The dictionary's reading first, where the romanization has it; then the
+            // shortest reading that's kana and lets the rest line up.
+            let hinted = hints[*k].as_ref().filter(|h| !h.is_empty() && target[t..].starts_with(h.as_bytes())).map(|h| t + h.len());
+            hinted.into_iter().chain((t + 1..=target.len().min(t + 24)).filter(|&e| Some(e) != hinted)).any(|end| {
+                let kana = std::str::from_utf8(&target[t..end]).ok().and_then(kana_of);
+                if kana.is_none() {
+                    return false;
+                }
+                caps[*k] = t..end;
+                line_up(pieces, p + 1, target, end, caps, hints, dead)
+            })
+        }
+    };
+    if !fits {
+        dead.insert((p, t));
+    }
+    fits
+}
+
+/// Romaji back to hiragana; None when some of it isn't romaji.
+fn kana_of(roman: &str) -> Option<String> {
+    let b = roman.as_bytes();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < b.len() {
+        // A doubled consonant (or "tch") is っ.
+        if i + 1 < b.len() && !b"aiueon".contains(&b[i]) && (b[i + 1] == b[i] || (b[i] == b't' && b[i + 1] == b'c')) {
+            out.push('っ');
+            i += 1;
+            continue;
+        }
+        // ん: n before a consonant, n', nn, or at the end.
+        if b[i] == b'n' && (i + 1 == b.len() || !b"aiueoy".contains(&b[i + 1])) {
+            out.push('ん');
+            i += if i + 1 < b.len() && b[i + 1] == b'n' && (i + 2 == b.len() || !b"aiueoy".contains(&b[i + 2])) { 2 } else { 1 };
+            continue;
+        }
+        let rest = &roman[i..];
+        let syllable = PAIRS.iter().map(|(k, r)| (*k, *r)).map(|(k, r)| (k.to_string(), r)).chain(ONE.iter().filter(|(c, _)| *c != 'を').map(|(c, r)| (c.to_string(), *r))).filter(|(_, r)| rest.starts_with(r)).max_by_key(|(_, r)| r.len());
+        let (k, r) = syllable?;
+        out.push_str(&k);
+        i += r.len();
+    }
+    Some(out)
 }
 
 /// Readings the lyrics give themselves, in brackets after the kanji: 永久（とわ）. Returns
@@ -383,12 +604,34 @@ mod tests {
         assert_eq!(shown(text, &annotate(text, Some("sadame no hito"))), "運命(さだめ)の人(ひと)");
         assert_eq!(shown(text, &annotate(text, Some("unmei no hito"))), "運命(うんめい)の人(ひと)");
         // Only whole words count: "asu" in "kasuka" isn't 明日.
-        let text = "未来へ";
-        assert_eq!(shown(text, &annotate(text, Some("kasuka na ashita e"))), "未来(あした)へ");
-        assert_eq!(shown(text, &annotate(text, Some("kasuka e"))), "未来(みらい)へ");
-        assert_eq!(shown(text, &annotate(text, Some("asu e"))), "未来(あす)へ");
+        let text = "かすかな未来へ";
+        assert_eq!(shown(text, &annotate(text, Some("kasuka na ashita e"))), "かすかな未来(あした)へ");
+        assert_eq!(shown(text, &annotate(text, Some("kasuka na mirai e"))), "かすかな未来(みらい)へ");
+        assert_eq!(shown(text, &annotate(text, Some("kasuka na asu e"))), "かすかな未来(あす)へ");
         let text = "永遠に";
         assert_eq!(shown(text, &annotate(text, Some("towa ni"))), "永遠(とわ)に");
+    }
+
+    #[test]
+    fn english_beside_kanji_doesnt_change_their_reading() {
+        let text = "Brave shine 手を伸ばせばまだ";
+        assert_eq!(shown(text, &annotate(text, None)), "Brave shine 手(て)を伸(の)ばせばまだ");
+    }
+
+    #[test]
+    fn kanji_are_read_as_the_romanization_says() {
+        let text = "右手には空の記憶";
+        assert_eq!(shown(text, &annotate(text, None)), "右手(みぎて)には空(そら)の記憶(きおく)");
+        assert_eq!(shown(text, &annotate(text, Some("migite ni wa kara no kioku"))), "右手(みぎて)には空(から)の記憶(きおく)");
+        let text = "失くせないものを失くした弱さ";
+        assert_eq!(shown(text, &annotate(text, Some("nakusenai mono o nakushita yowasa"))), "失(な)くせないものを失(な)くした弱(よわ)さ");
+        let text = "明けない夜を彷徨ってた";
+        assert_eq!(shown(text, &annotate(text, Some("akenai yoru o samayotteta"))), "明(あ)けない夜(よる)を彷徨(さまよ)ってた");
+        let text = "Stay the night 傷だらけの夜";
+        assert_eq!(shown(text, &annotate(text, Some("Stay the night kizudarake no yoru"))), "Stay the night 傷(きず)だらけの夜(よる)");
+        // A romanization that doesn't line up with the line is left alone.
+        let text = "右手には空の記憶";
+        assert_eq!(shown(text, &annotate(text, Some("something else"))), "右手(みぎて)には空(そら)の記憶(きおく)");
     }
 
     #[test]
